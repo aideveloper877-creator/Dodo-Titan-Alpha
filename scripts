@@ -7,6 +7,10 @@ local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local VirtualUser = game:GetService("VirtualUser")
+
 local player = Players.LocalPlayer
 
 -- ===== WINDOW =====
@@ -29,11 +33,11 @@ local Window = Rayfield:CreateWindow({
 
 -- ===== STATE & CONFIG =====
 local state = {
-    AutoFarmBuildings = false,
     AutoCollectGift = false,
     PlayerESP = false,
     WalkSpeed = 16,
     JumpPower = 50,
+    AntiAFK = false,
 }
 
 local GIFT_FOLDER_NAME = "GiftDrops"
@@ -51,19 +55,10 @@ local waitingNotif = false
 local lastNotifTime = 0
 local skyPart = nil
 
-local remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
-local CombatRemote = remotes and remotes:WaitForChild("CombatRemote", 5)
-
 -- ===== TABS =====
 local FarmingTab = Window:CreateTab("🌾 Farming", nil)
-local FarmingSection = FarmingTab:CreateSection("Auto Farm")
-
 local PlayerTab = Window:CreateTab("👤 Player", nil)
-local PlayerSection = PlayerTab:CreateSection("Player Mods")
-local ESPSection = PlayerTab:CreateSection("ESP")
-
 local MiscTab = Window:CreateTab("⚙️ Misc", nil)
-local MiscSection = MiscTab:CreateSection("Auto Gift Settings")
 
 -- ===== NOTIF =====
 Rayfield:Notify({
@@ -88,9 +83,8 @@ FarmingTab:CreateToggle({
     CurrentValue = false,
     Flag = "AutoFarmBuildings",
     Callback = function(Value)
-        state.AutoFarmBuildings = Value
         if Value then
-            print("[DodoHub] AutoFarmBuildings dinonaktifkan untuk penyesuaian. Tidak ada aksi.")
+            print("[DodoHub] AutoFarmBuildings dinonaktifkan untuk penyesuaian.")
         end
     end,
 })
@@ -113,10 +107,9 @@ FarmingTab:CreateToggle({
 })
 
 -- ============================================
--- PLAYER
+-- PLAYER (tanpa section, langsung fitur)
 -- ============================================
 
--- PLAYER MODS: WalkSpeed & JumpPower (pindah dari ESP ke sini)
 PlayerTab:CreateSlider({
     Name = "WalkSpeed",
     Range = {1, 350},
@@ -147,7 +140,6 @@ PlayerTab:CreateSlider({
     end,
 })
 
--- ESP Toggle
 PlayerTab:CreateToggle({
     Name = "Player ESP (Nama + Jarak + Highlight)",
     CurrentValue = false,
@@ -159,9 +151,134 @@ PlayerTab:CreateToggle({
 })
 
 -- ============================================
--- MISC
+-- MISC: Server + Anti AFK
 -- ============================================
 
+MiscTab:CreateSection("Server")
+
+-- Server Hop: pilih server random yang belum penuh
+MiscTab:CreateButton({
+    Name = "Server Hop",
+    Callback = function()
+        local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
+        local ok, raw = pcall(function() return game:HttpGet(url) end)
+        if not ok then
+            print("[DodoHub] Gagal fetch server list")
+            return
+        end
+        local data = HttpService:JSONDecode(raw)
+        local servers = {}
+        if data and data.data then
+            for _, s in ipairs(data.data) do
+                if s.id ~= game.JobId and s.playing < s.maxPlayers then
+                    table.insert(servers, s.id)
+                end
+            end
+        end
+        if #servers > 0 then
+            local pick = servers[math.random(1, #servers)]
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, pick, player)
+            print("[DodoHub] Server Hop ke:", pick)
+        else
+            print("[DodoHub] Tidak ada server tersedia")
+        end
+    end,
+})
+
+-- Rejoin Server: teleport ke JobId yang sama
+MiscTab:CreateButton({
+    Name = "Rejoin Server",
+    Callback = function()
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+        print("[DodoHub] Rejoin server:", game.JobId)
+    end,
+})
+
+-- Join Fewest Player Server: cari server dengan pemain paling sedikit
+MiscTab:CreateButton({
+    Name = "Join Fewest Player Server",
+    Callback = function()
+        local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
+        local ok, raw = pcall(function() return game:HttpGet(url) end)
+        if not ok then
+            print("[DodoHub] Gagal fetch server list")
+            return
+        end
+        local data = HttpService:JSONDecode(raw)
+        local bestId, bestPlaying = nil, math.huge
+        if data and data.data then
+            for _, s in ipairs(data.data) do
+                if s.id ~= game.JobId and s.playing < s.maxPlayers then
+                    if s.playing < bestPlaying then
+                        bestPlaying = s.playing
+                        bestId = s.id
+                    end
+                end
+            end
+        end
+        if bestId then
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, bestId, player)
+            print("[DodoHub] Join fewest player server:", bestId, "players:", bestPlaying)
+        else
+            print("[DodoHub] Tidak ada server tersedia")
+        end
+    end,
+})
+
+-- Join Best Connection Server: pilih server dengan ping terendah
+-- Catatan: API publik tidak langsung memberi ping; kita pakai server dengan pemain paling sedikit
+-- sebagai proxy koneksi terbaik (server sepi biasanya lebih responsif).
+MiscTab:CreateButton({
+    Name = "Join Best Connection Server",
+    Callback = function()
+        local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
+        local ok, raw = pcall(function() return game:HttpGet(url) end)
+        if not ok then
+            print("[DodoHub] Gagal fetch server list")
+            return
+        end
+        local data = HttpService:JSONDecode(raw)
+        local bestId, bestPlaying = nil, math.huge
+        if data and data.data then
+            for _, s in ipairs(data.data) do
+                if s.id ~= game.JobId and s.playing < s.maxPlayers then
+                    if s.playing < bestPlaying then
+                        bestPlaying = s.playing
+                        bestId = s.id
+                    end
+                end
+            end
+        end
+        if bestId then
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, bestId, player)
+            print("[DodoHub] Join best connection server (lowest players):", bestId, "players:", bestPlaying)
+        else
+            print("[DodoHub] Tidak ada server tersedia")
+        end
+    end,
+})
+
+-- Anti AFK
+MiscTab:CreateToggle({
+    Name = "Anti AFK",
+    CurrentValue = false,
+    Flag = "AntiAFK",
+    Callback = function(Value)
+        state.AntiAFK = Value
+        print("[DodoHub] Anti AFK:", Value)
+    end,
+})
+
+-- Loop Anti AFK: cegah tendangan 20 menit
+player.Idled:Connect(function()
+    if state.AntiAFK then
+        VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+        task.wait(1)
+        VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+    end
+end)
+
+-- Auto Gift Delay slider (tetap di Misc)
 MiscTab:CreateSlider({
     Name = "Auto Gift - Delay Setelah Notif",
     Range = {0, 30},
@@ -176,7 +293,7 @@ MiscTab:CreateSlider({
 })
 
 MiscTab:CreateButton({
-    Name = "Force Reset Auto Gift (Stop & Clear)",
+    Name = "Force Reset Auto Gift",
     Callback = function()
         state.AutoCollectGift = false
         waitingNotif = false
@@ -280,10 +397,7 @@ local function verifyAllTaken()
             end
         end
         if missed then
-            print("[DodoHub] Verifikasi pass", pass, ": ada yang terlewat, ambil ulang")
             collectAllGifts()
-        else
-            print("[DodoHub] Verifikasi pass", pass, ": semua beres")
         end
     end
     return true
@@ -300,7 +414,6 @@ task.spawn(function()
 
         local folder = getGiftFolder()
         if not folder then
-            print("[DodoHub] GiftDrops hilang -> AutoCollectGift OFF")
             state.AutoCollectGift = false
             continue
         end
@@ -324,7 +437,6 @@ task.spawn(function()
         end
 
         if remaining == 0 then
-            print("[DodoHub] Semua gift terambil. Naik ke langit, nunggu notif berikutnya.")
             teleportToSky()
             waitingNotif = true
         end
@@ -363,26 +475,24 @@ task.spawn(function()
             local now = tick()
             if now - lastNotifTime > NOTIF_DEBOUNCE then
                 lastNotifTime = now
-                print("[DodoHub] Notif Santilla terdeteksi. Tunggu", NOTIF_DELAY, "detik...")
                 task.wait(NOTIF_DELAY)
 
                 taken = {}
                 waitingNotif = false
                 removeSkyPlatform()
-                print("[DodoHub] Mulai teleport ambil gift.")
             end
         end
     end
 end)
 
 -- ============================================
--- LOGIKA: PLAYER ESP (referensi script ESP)
+-- LOGIKA: PLAYER ESP
 -- ============================================
 local espFolder = Instance.new("Folder")
 espFolder.Name = "DodoHubESP"
 espFolder.Parent = game:GetService("CoreGui")
 
-local espData = {} -- [player] = { holder = Folder, box = BoxHandleAdornment, billboard = BillboardGui, label = TextLabel, highlight = Highlight }
+local espData = {}
 
 local function createESP(targetPlayer)
     if targetPlayer == player then return end
@@ -441,7 +551,6 @@ local function createESP(targetPlayer)
         highlight = highlight,
     }
 
-    -- update adornee saat respawn
     targetPlayer.CharacterAdded:Connect(function(newChar)
         if espData[targetPlayer] then
             local data = espData[targetPlayer]
@@ -524,4 +633,4 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
-print("[DodoHub] Loaded for Titan Alpha - Rayfield UI (ESP merged, AutoFarm disabled)")
+print("[DodoHub] Loaded for Titan Alpha - Rayfield UI (Server + AntiAFK added)")
