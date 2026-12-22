@@ -24,7 +24,7 @@ local Window = Rayfield:CreateWindow({
         Invite = "noinvitelink",
         RememberJoins = true
     },
-    KeySystem = false -- set true kalau mau pakai key
+    KeySystem = false
 })
 
 -- ===== STATE & CONFIG =====
@@ -36,7 +36,6 @@ local state = {
     JumpPower = 50,
 }
 
--- Config Auto Gift (v5)
 local GIFT_FOLDER_NAME = "GiftDrops"
 local GIFT_OBJECT_NAME = "Gift"
 local SCAN_INTERVAL = 1.5
@@ -52,7 +51,6 @@ local waitingNotif = false
 local lastNotifTime = 0
 local skyPart = nil
 
--- ===== REMOTES =====
 local remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
 local CombatRemote = remotes and remotes:WaitForChild("CombatRemote", 5)
 
@@ -86,12 +84,14 @@ Rayfield:Notify({
 -- ============================================
 
 FarmingTab:CreateToggle({
-    Name = "Auto Farm Buildings",
+    Name = "Auto Farm Buildings (Disabled For Adjustment)",
     CurrentValue = false,
     Flag = "AutoFarmBuildings",
     Callback = function(Value)
         state.AutoFarmBuildings = Value
-        print("[DodoHub] AutoFarmBuildings:", Value)
+        if Value then
+            print("[DodoHub] AutoFarmBuildings dinonaktifkan untuk penyesuaian. Tidak ada aksi.")
+        end
     end,
 })
 
@@ -116,6 +116,7 @@ FarmingTab:CreateToggle({
 -- PLAYER
 -- ============================================
 
+-- PLAYER MODS: WalkSpeed & JumpPower (pindah dari ESP ke sini)
 PlayerTab:CreateSlider({
     Name = "WalkSpeed",
     Range = {1, 350},
@@ -146,8 +147,9 @@ PlayerTab:CreateSlider({
     end,
 })
 
+-- ESP Toggle
 PlayerTab:CreateToggle({
-    Name = "Player ESP (Nama + Jarak)",
+    Name = "Player ESP (Nama + Jarak + Highlight)",
     CurrentValue = false,
     Flag = "PlayerESP",
     Callback = function(Value)
@@ -183,71 +185,6 @@ MiscTab:CreateButton({
         print("[DodoHub] Auto Gift di-reset")
     end,
 })
-
--- ============================================
--- LOGIKA: AUTO FARM BUILDINGS
--- ============================================
-local function getCityFolder()
-    local map = workspace:FindFirstChild("Map")
-    if not map then return nil end
-    return map:FindFirstChild("CityFolder")
-end
-
-local function getBuildingPosition(obj)
-    if obj:IsA("Model") then
-        local ok, pos = pcall(function() return obj:GetPivot().Position end)
-        if ok and pos then return pos end
-        local primary = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
-        if primary then return primary.Position end
-    elseif obj:IsA("BasePart") then
-        return obj.Position
-    end
-    return nil
-end
-
-local function getNearestBuilding(pos)
-    local city = getCityFolder()
-    if not city then return nil end
-    local nearest, nearestDist = nil, math.huge
-    for _, obj in ipairs(city:GetDescendants()) do
-        local bpos = getBuildingPosition(obj)
-        if bpos then
-            local dist = (bpos - pos).Magnitude
-            if dist < nearestDist then
-                nearestDist = dist
-                nearest = obj
-            end
-        end
-    end
-    return nearest, nearestDist
-end
-
-task.spawn(function()
-    while true do
-        task.wait(1)
-        if not state.AutoFarmBuildings then continue end
-
-        local char = player.Character
-        if not char then continue end
-        local hrp = char:FindFirstChild("HumanoidRootPart")
-        if not hrp then continue end
-
-        if not CombatRemote then
-            local rem = ReplicatedStorage:FindFirstChild("Remotes")
-            CombatRemote = rem and rem:FindFirstChild("CombatRemote")
-        end
-
-        local building = getNearestBuilding(hrp.Position)
-        if building then
-            local targetPos = getBuildingPosition(building)
-            if targetPos and CombatRemote then
-                pcall(function()
-                    CombatRemote:FireServer("UseSkill", "Attack1", targetPos)
-                end)
-            end
-        end
-    end
-end)
 
 -- ============================================
 -- LOGIKA: AUTO COLLECT GIFT (v5)
@@ -439,59 +376,100 @@ task.spawn(function()
 end)
 
 -- ============================================
--- LOGIKA: PLAYER ESP
+-- LOGIKA: PLAYER ESP (referensi script ESP)
 -- ============================================
 local espFolder = Instance.new("Folder")
 espFolder.Name = "DodoHubESP"
-espFolder.Parent = player:WaitForChild("PlayerGui")
+espFolder.Parent = game:GetService("CoreGui")
 
-local espLabels = {}
+local espData = {} -- [player] = { holder = Folder, box = BoxHandleAdornment, billboard = BillboardGui, label = TextLabel, highlight = Highlight }
 
 local function createESP(targetPlayer)
     if targetPlayer == player then return end
-    if espLabels[targetPlayer] then return end
+    if espData[targetPlayer] then return end
 
-    local char = targetPlayer.Character or targetPlayer.CharacterAdded:Wait()
-    local head = char:WaitForChild("Head", 5)
-    if not head then return end
+    local holder = Instance.new("Folder")
+    holder.Name = targetPlayer.Name
+    holder.Parent = espFolder
+
+    local box = Instance.new("BoxHandleAdornment")
+    box.Name = targetPlayer.Name .. "Box"
+    box.Size = Vector3.new(4, 5.5, 3)
+    box.Color3 = Color3.fromRGB(100, 100, 100)
+    box.Transparency = 0.7
+    box.ZIndex = 0
+    box.AlwaysOnTop = false
+    box.Visible = false
+    box.Adornee = targetPlayer.Character
+    box.Parent = holder
 
     local billboard = Instance.new("BillboardGui")
-    billboard.Name = "DodoESP_" .. targetPlayer.Name
-    billboard.Size = UDim2.new(0, 160, 0, 28)
-    billboard.StudsOffset = Vector3.new(0, 3.2, 0)
+    billboard.Name = targetPlayer.Name .. "NameTag"
+    billboard.Enabled = false
+    billboard.Size = UDim2.new(0, 200, 0, 50)
     billboard.AlwaysOnTop = true
-    billboard.Adornee = head
-    billboard.Parent = espFolder
+    billboard.StudsOffset = Vector3.new(0, 1.8, 0)
+    billboard.Adornee = targetPlayer.Character:WaitForChild("Head", 5)
+    billboard.Parent = holder
 
     local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(1, 0, 1, 0)
+    label.Name = "Tag"
     label.BackgroundTransparency = 1
-    label.Text = targetPlayer.Name .. " [0]"
-    label.TextColor3 = Color3.fromRGB(255, 255, 255)
-    label.TextStrokeTransparency = 0
+    label.Position = UDim2.new(0, -50, 0, 0)
+    label.Size = UDim2.new(0, 300, 0, 20)
+    label.TextSize = 15
+    label.TextColor3 = Color3.fromRGB(100, 100, 100)
     label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-    label.TextScaled = true
-    label.Font = Enum.Font.GothamBold
+    label.TextStrokeTransparency = 0.4
+    label.Text = targetPlayer.Name
+    label.Font = Enum.Font.SourceSansBold
+    label.TextScaled = false
     label.Parent = billboard
 
-    espLabels[targetPlayer] = { billboard = billboard, label = label, head = head }
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "GetReal"
+    highlight.Adornee = targetPlayer.Character
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.FillColor = Color3.fromRGB(255, 0, 0)
+    highlight.Parent = targetPlayer.Character
 
-    targetPlayer.CharacterAdded:Connect(function()
-        if espLabels[targetPlayer] then
-            espLabels[targetPlayer].billboard:Destroy()
-            espLabels[targetPlayer] = nil
+    espData[targetPlayer] = {
+        holder = holder,
+        box = box,
+        billboard = billboard,
+        label = label,
+        highlight = highlight,
+    }
+
+    -- update adornee saat respawn
+    targetPlayer.CharacterAdded:Connect(function(newChar)
+        if espData[targetPlayer] then
+            local data = espData[targetPlayer]
+            if data.box then data.box.Adornee = newChar end
+            if data.billboard then
+                data.billboard.Adornee = newChar:WaitForChild("Head", 5)
+            end
+            if data.highlight then
+                data.highlight.Adornee = newChar
+                data.highlight.Parent = newChar
+            end
         end
-        if state.PlayerESP then
-            task.wait(0.2)
-            createESP(targetPlayer)
+    end)
+
+    targetPlayer.CharacterRemoving:Connect(function()
+        if espData[targetPlayer] then
+            local data = espData[targetPlayer]
+            if data.box then data.box.Adornee = nil end
+            if data.billboard then data.billboard.Adornee = nil end
+            if data.highlight then data.highlight.Adornee = nil end
         end
     end)
 end
 
 local function removeESP(targetPlayer)
-    local data = espLabels[targetPlayer]
-    if data and data.billboard then data.billboard:Destroy() end
-    espLabels[targetPlayer] = nil
+    local data = espData[targetPlayer]
+    if data and data.holder then data.holder:Destroy() end
+    espData[targetPlayer] = nil
 end
 
 for _, p in ipairs(Players:GetPlayers()) do
@@ -516,14 +494,20 @@ end)
 RunService.RenderStepped:Connect(function()
     local myChar = player.Character
     local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-    for p, data in pairs(espLabels) do
-        if not p.Parent or not data.billboard or not data.billboard.Parent then
+    for p, data in pairs(espData) do
+        if not p.Parent then
             removeESP(p)
         else
-            data.billboard.Enabled = state.PlayerESP
-            if myHRP and data.head then
-                local dist = math.floor((data.head.Position - myHRP.Position).Magnitude)
-                data.label.Text = p.Name .. " [" .. dist .. "]"
+            if data.box then data.box.Visible = state.PlayerESP end
+            if data.billboard then data.billboard.Enabled = state.PlayerESP end
+            if data.highlight then data.highlight.Enabled = state.PlayerESP end
+
+            if state.PlayerESP and myHRP and data.label then
+                local head = p.Character and p.Character:FindFirstChild("Head")
+                if head then
+                    local dist = math.floor((head.Position - myHRP.Position).Magnitude)
+                    data.label.Text = p.Name .. " [" .. dist .. "]"
+                end
             end
         end
     end
@@ -540,4 +524,4 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
-print("[DodoHub] Loaded for Titan Alpha - Rayfield UI")
+print("[DodoHub] Loaded for Titan Alpha - Rayfield UI (ESP merged, AutoFarm disabled)")
