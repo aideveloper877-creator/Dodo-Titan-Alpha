@@ -1,0 +1,506 @@
+-- ============================================
+-- DODO HUB 1.0 - TITAN ALPHA
+-- Auto Farm Buildings + Player ESP
+-- ============================================
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+
+-- ===== STATE =====
+local state = {
+    AutoFarmBuildings = false,
+    PlayerESP = false,
+    WalkSpeed = 16,
+}
+
+-- ===== REMOTES =====
+local remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
+local CombatRemote = remotes and remotes:WaitForChild("CombatRemote", 5)
+local ClientEvent = remotes and remotes:WaitForChild("ClientEvent", 5)
+
+-- ===== ROOT GUI =====
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "DodoHub"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.new(0, 720, 0, 460)
+main.Position = UDim2.new(0.5, -360, 0.5, -230)
+main.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+main.BorderSizePixel = 0
+main.Active = true
+main.Parent = screenGui
+
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 14)
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = Color3.fromRGB(50, 50, 58)
+mainStroke.Thickness = 1
+mainStroke.Parent = main
+
+-- ===== SIDEBAR =====
+local sidebar = Instance.new("Frame")
+sidebar.Size = UDim2.new(0, 190, 1, 0)
+sidebar.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+sidebar.BorderSizePixel = 0
+sidebar.Parent = main
+Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 14)
+
+local brand = Instance.new("TextLabel")
+brand.Size = UDim2.new(1, -20, 0, 40)
+brand.Position = UDim2.new(0, 10, 0, 14)
+brand.BackgroundTransparency = 1
+brand.Text = "Dodo Hub 1.0"
+brand.TextColor3 = Color3.fromRGB(255, 255, 255)
+brand.TextScaled = true
+brand.Font = Enum.Font.GothamBold
+brand.TextXAlignment = Enum.TextXAlignment.Left
+brand.Parent = sidebar
+
+local subBrand = Instance.new("TextLabel")
+subBrand.Size = UDim2.new(1, -20, 0, 18)
+subBrand.Position = UDim2.new(0, 10, 0, 50)
+subBrand.BackgroundTransparency = 1
+subBrand.Text = "Titan Alpha"
+subBrand.TextColor3 = Color3.fromRGB(140, 140, 150)
+subBrand.TextScaled = true
+subBrand.Font = Enum.Font.Gotham
+subBrand.TextXAlignment = Enum.TextXAlignment.Left
+subBrand.Parent = sidebar
+
+local tabs = {}
+local function createTab(name, order)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -20, 0, 40)
+    btn.Position = UDim2.new(0, 10, 0, 85 + (order - 1) * 44)
+    btn.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+    btn.BackgroundTransparency = 1
+    btn.Text = "  " .. name
+    btn.TextColor3 = Color3.fromRGB(190, 190, 200)
+    btn.TextScaled = true
+    btn.Font = Enum.Font.Gotham
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.Parent = sidebar
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+
+    local indicator = Instance.new("Frame")
+    indicator.Size = UDim2.new(0, 4, 0, 24)
+    indicator.Position = UDim2.new(0, 0, 0.5, -12)
+    indicator.BackgroundColor3 = Color3.fromRGB(80, 180, 255)
+    indicator.BorderSizePixel = 0
+    indicator.Visible = false
+    indicator.Parent = btn
+
+    tabs[name] = {btn = btn, indicator = indicator}
+end
+
+createTab("Farming", 1)
+createTab("Player", 2)
+createTab("Stat", 3)
+createTab("Info", 4)
+createTab("Settings", 5)
+
+-- ===== CONTENT =====
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -190, 1, 0)
+content.Position = UDim2.new(0, 190, 0, 0)
+content.BackgroundTransparency = 1
+content.Parent = main
+
+local panels = {}
+local function createPanel(name)
+    local p = Instance.new("Frame")
+    p.Name = name .. "Panel"
+    p.Size = UDim2.new(1, -40, 1, -40)
+    p.Position = UDim2.new(0, 20, 0, 20)
+    p.BackgroundTransparency = 1
+    p.Visible = false
+    p.Parent = content
+
+    local header = Instance.new("TextLabel")
+    header.Size = UDim2.new(1, 0, 0, 40)
+    header.BackgroundTransparency = 1
+    header.Text = name
+    header.TextColor3 = Color3.fromRGB(255, 255, 255)
+    header.TextScaled = true
+    header.Font = Enum.Font.GothamBold
+    header.TextXAlignment = Enum.TextXAlignment.Left
+    header.Parent = p
+
+    panels[name] = p
+    return p
+end
+
+createPanel("Farming")
+createPanel("Player")
+createPanel("Stat")
+createPanel("Info")
+createPanel("Settings")
+
+-- ===== KOMPONEN =====
+local function createCard(parent, y, title, desc)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, 0, 0, 78)
+    card.Position = UDim2.new(0, 0, 0, y)
+    card.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+    card.BorderSizePixel = 0
+    card.Parent = parent
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+
+    local lblTitle = Instance.new("TextLabel")
+    lblTitle.Size = UDim2.new(1, -140, 0, 24)
+    lblTitle.Position = UDim2.new(0, 16, 0, 12)
+    lblTitle.BackgroundTransparency = 1
+    lblTitle.Text = title
+    lblTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+    lblTitle.TextScaled = true
+    lblTitle.Font = Enum.Font.GothamBold
+    lblTitle.TextXAlignment = Enum.TextXAlignment.Left
+    lblTitle.Parent = card
+
+    if desc and desc ~= "" then
+        local lblDesc = Instance.new("TextLabel")
+        lblDesc.Size = UDim2.new(1, -140, 0, 22)
+        lblDesc.Position = UDim2.new(0, 16, 0, 40)
+        lblDesc.BackgroundTransparency = 1
+        lblDesc.Text = desc
+        lblDesc.TextColor3 = Color3.fromRGB(150, 150, 160)
+        lblDesc.TextScaled = true
+        lblDesc.Font = Enum.Font.Gotham
+        lblDesc.TextXAlignment = Enum.TextXAlignment.Left
+        lblDesc.Parent = card
+    end
+
+    return card
+end
+
+local function createToggle(parent, y, title, desc, key, callback)
+    local card = createCard(parent, y, title, desc)
+    local toggle = Instance.new("TextButton")
+    toggle.Size = UDim2.new(0, 56, 0, 28)
+    toggle.Position = UDim2.new(1, -72, 0.5, -14)
+    toggle.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
+    toggle.Text = ""
+    toggle.AutoButtonColor = false
+    toggle.Parent = card
+    Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 14)
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.new(0, 22, 0, 22)
+    knob.Position = UDim2.new(0, 3, 0.5, -11)
+    knob.BackgroundColor3 = Color3.fromRGB(200, 200, 210)
+    knob.BorderSizePixel = 0
+    knob.Parent = toggle
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(0, 11)
+
+    local on = false
+    local function update()
+        if on then
+            TweenService:Create(toggle, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(90, 190, 255)}):Play()
+            TweenService:Create(knob, TweenInfo.new(0.15), {Position = UDim2.new(1, -25, 0.5, -11)}):Play()
+        else
+            TweenService:Create(toggle, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(55, 55, 65)}):Play()
+            TweenService:Create(knob, TweenInfo.new(0.15), {Position = UDim2.new(0, 3, 0.5, -11)}):Play()
+        end
+    end
+
+    toggle.MouseButton1Click:Connect(function()
+        on = not on
+        update()
+        if key then state[key] = on end
+        if callback then callback(on) end
+    end)
+
+    return toggle
+end
+
+local function createInput(parent, y, title, desc, key, callback)
+    local card = createCard(parent, y, title, desc)
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.new(0, 150, 0, 40)
+    box.Position = UDim2.new(1, -166, 0.5, -20)
+    box.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+    box.Text = ""
+    box.PlaceholderText = "Number"
+    box.PlaceholderColor3 = Color3.fromRGB(120, 120, 130)
+    box.TextColor3 = Color3.fromRGB(255, 255, 255)
+    box.TextScaled = true
+    box.Font = Enum.Font.Gotham
+    box.ClearTextOnFocus = false
+    box.Parent = card
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
+
+    box.FocusLost:Connect(function()
+        local n = tonumber(box.Text)
+        if n then
+            if key then state[key] = n end
+            if callback then callback(n) end
+        end
+    end)
+
+    return box
+end
+
+-- ===== PANEL FARMING =====
+local farmingPanel = panels["Farming"]
+createCard(farmingPanel, 50, "How to use", "Sometimes, the auto-farm won't deal damage unless you use a damage skill first.")
+createToggle(farmingPanel, 140, "Auto Farm Buildings", "(High risk if used in public servers)", "AutoFarmBuildings", function(on)
+    print("[DodoHub] AutoFarmBuildings:", on)
+end)
+
+-- ===== PANEL PLAYER =====
+local playerPanel = panels["Player"]
+createToggle(playerPanel, 50, "Player ESP", "See other players through walls and obstacles.", "PlayerESP", function(on)
+    print("[DodoHub] PlayerESP:", on)
+end)
+createInput(playerPanel, 140, "Walk speed", "Adjust your character's speed.", "WalkSpeed", function(num)
+    local char = player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then hum.WalkSpeed = num end
+end)
+
+-- ===== PANEL LAIN =====
+createCard(panels["Stat"], 50, "Stats", "Belum tersedia di versi ini.")
+createCard(panels["Info"], 50, "Dodo Hub 1.0", "Titan Alpha script. UI clone.")
+createCard(panels["Settings"], 50, "Settings", "Belum tersedia di versi ini.")
+
+-- ===== TAB SWITCH =====
+local function showTab(name)
+    for n, p in pairs(panels) do
+        p.Visible = (n == name)
+    end
+    for n, data in pairs(tabs) do
+        local active = (n == name)
+        data.btn.BackgroundTransparency = active and 0 or 1
+        data.btn.BackgroundColor3 = Color3.fromRGB(34, 34, 42)
+        data.btn.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(170, 170, 180)
+        data.indicator.Visible = active
+    end
+end
+
+for name, data in pairs(tabs) do
+    data.btn.MouseButton1Click:Connect(function() showTab(name) end)
+end
+showTab("Farming")
+
+-- ===== DRAG WINDOW =====
+local dragging, dragInput, dragStart, startPos
+main.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+main.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input == dragInput then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- ===== OPEN BUTTON =====
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.new(0, 46, 0, 46)
+openBtn.Position = UDim2.new(0, 16, 0, 16)
+openBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 36)
+openBtn.Text = "≡"
+openBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+openBtn.TextScaled = true
+openBtn.Font = Enum.Font.GothamBold
+openBtn.Parent = screenGui
+Instance.new("UICorner", openBtn).CornerRadius = UDim.new(0, 10)
+
+openBtn.MouseButton1Click:Connect(function()
+    main.Visible = not main.Visible
+end)
+
+-- ===== WALK SPEED =====
+RunService.Heartbeat:Connect(function()
+    if state.WalkSpeed and player.Character then
+        local hum = player.Character:FindFirstChildOfClass("Humanoid")
+        if hum and hum.WalkSpeed ~= state.WalkSpeed then
+            hum.WalkSpeed = state.WalkSpeed
+        end
+    end
+end)
+
+-- ===== AUTO FARM BUILDINGS =====
+local function getCityFolder()
+    local map = workspace:FindFirstChild("Map")
+    if not map then return nil end
+    local city = map:FindFirstChild("CityFolder")
+    return city
+end
+
+local function getBuildingPosition(obj)
+    if obj:IsA("Model") then
+        local ok, pos = pcall(function() return obj:GetPivot().Position end)
+        if ok and pos then return pos end
+        local primary = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+        if primary then return primary.Position end
+    elseif obj:IsA("BasePart") then
+        return obj.Position
+    end
+    return nil
+end
+
+local function getNearestBuilding(pos)
+    local city = getCityFolder()
+    if not city then return nil end
+    local nearest, nearestDist = nil, math.huge
+    for _, obj in ipairs(city:GetDescendants()) do
+        -- Group di CityFolder bisa berupa Model / Folder / Union; ambil yang punya posisi
+        local bpos = getBuildingPosition(obj)
+        if bpos then
+            local dist = (bpos - pos).Magnitude
+            if dist < nearestDist then
+                nearestDist = dist
+                nearest = obj
+            end
+        end
+    end
+    return nearest, nearestDist
+end
+
+-- loop Auto Farm
+task.spawn(function()
+    while true do
+        task.wait(1)
+        if not state.AutoFarmBuildings then continue end
+
+        local char = player.Character
+        if not char then continue end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then continue end
+
+        if not CombatRemote then
+            -- coba refresh remote
+            local rem = ReplicatedStorage:FindFirstChild("Remotes")
+            CombatRemote = rem and rem:FindFirstChild("CombatRemote")
+        end
+
+        local building, dist = getNearestBuilding(hrp.Position)
+        if building then
+            local targetPos = getBuildingPosition(building)
+            if targetPos and CombatRemote then
+                pcall(function()
+                    CombatRemote:FireServer("UseSkill", "Attack1", targetPos)
+                end)
+            end
+        end
+    end
+end)
+
+-- ===== PLAYER ESP (NAMA + JARAK DI ATAS KEPALA) =====
+local espFolder = Instance.new("Folder")
+espFolder.Name = "DodoHubESP"
+espFolder.Parent = screenGui
+
+local espLabels = {} -- [player] = { billboard = ..., label = ... }
+
+local function createESP(targetPlayer)
+    if targetPlayer == player then return end
+    if espLabels[targetPlayer] then return end
+
+    local char = targetPlayer.Character or targetPlayer.CharacterAdded:Wait()
+    local head = char:WaitForChild("Head", 5)
+    if not head then return end
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "DodoESP_" .. targetPlayer.Name
+    billboard.Size = UDim2.new(0, 160, 0, 28)
+    billboard.StudsOffset = Vector3.new(0, 3.2, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Adornee = head
+    billboard.Parent = espFolder
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Text = targetPlayer.Name .. " [0]"
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextStrokeTransparency = 0
+    label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    label.TextScaled = true
+    label.Font = Enum.Font.GothamBold
+    label.Parent = billboard
+
+    espLabels[targetPlayer] = { billboard = billboard, label = label, head = head }
+
+    -- handle respawn
+    local conn
+    conn = targetPlayer.CharacterAdded:Connect(function(newChar)
+        if espLabels[targetPlayer] then
+            espLabels[targetPlayer].billboard:Destroy()
+            espLabels[targetPlayer] = nil
+        end
+        if state.PlayerESP then
+            task.wait(0.2)
+            createESP(targetPlayer)
+        end
+    end)
+end
+
+local function removeESP(targetPlayer)
+    local data = espLabels[targetPlayer]
+    if data and data.billboard then
+        data.billboard:Destroy()
+    end
+    espLabels[targetPlayer] = nil
+end
+
+-- tambah player yang sudah ada
+for _, p in ipairs(Players:GetPlayers()) do
+    createESP(p)
+end
+Players.PlayerAdded:Connect(function(p)
+    p.CharacterAdded:Connect(function()
+        if state.PlayerESP then
+            task.wait(0.2)
+            createESP(p)
+        end
+    end)
+    if state.PlayerESP then
+        task.wait(0.2)
+        createESP(p)
+    end
+end)
+Players.PlayerRemoving:Connect(function(p)
+    removeESP(p)
+end)
+
+-- update jarak + show/hide berdasarkan toggle
+RunService.RenderStepped:Connect(function()
+    local myChar = player.Character
+    local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+    for p, data in pairs(espLabels) do
+        if not p.Parent or not data.billboard or not data.billboard.Parent then
+            removeESP(p)
+        else
+            data.billboard.Enabled = state.PlayerESP
+            if myHRP and data.head then
+                local dist = math.floor((data.head.Position - myHRP.Position).Magnitude)
+                data.label.Text = p.Name .. " [" .. dist .. "]"
+            end
+        end
+    end
+end)
+
+-- ===== TOGGLE ESP =====
+-- Toggle sudah dari createToggle dengan key "PlayerESP"; callback di atas tidak perlu tambahan
+print("[DodoHub] Loaded for Titan Alpha")
