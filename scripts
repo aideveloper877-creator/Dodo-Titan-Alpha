@@ -1,5 +1,6 @@
 -- ============================================
--- DODO HUB 1.0 - TITAN ALPHA (FIX AIMBOT LOCK)
+-- DODO HUB 1.0 - TITAN ALPHA (Rayfield UI)
+-- + Shiftlock Aimbot + Cached Target
 -- ============================================
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -33,6 +34,7 @@ local state = {
     AntiAFK = false,
     AutoFarmPlayer = false,
     Aimbot = false,
+    ShiftLock = false,
     TargetPlayerName = nil,
     SelectedSkills = {"Attack1"},
     HitPosition = "Bawah",
@@ -45,7 +47,7 @@ local SCAN_INTERVAL = 1.5
 local NOTIF_SCAN_INTERVAL = 0.5
 local NOTIF_DELAY = 5
 local VERIFY_PASSES = 3
-local VERIFY_GAP = 2
+local VERIFY_GAP =2
 local SKY_HEIGHT = 500
 local NOTIF_DEBOUNCE = 8
 
@@ -56,6 +58,10 @@ local skyPart = nil
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
 local CombatRemote = remotes and remotes:WaitForChild("CombatRemote", 5)
+
+-- Cache target position
+local lastTargetPos = nil
+local lastTargetTime = 0
 
 -- ===== TABS =====
 local FarmingTab = Window:CreateTab("🌾 Farming", nil)
@@ -116,12 +122,17 @@ FarmingTab:CreateToggle({
 })
 
 FarmingTab:CreateToggle({
-    Name = "Aimbot (Lock Target)",
+    Name = "Aimbot (Lock Target + ShiftLock)",
     CurrentValue = false,
     Flag = "Aimbot",
     Callback = function(Value)
         state.Aimbot = Value
-        if not Value then
+        if Value then
+            state.ShiftLock = true
+            enableShiftLock()
+        else
+            state.ShiftLock = false
+            disableShiftLock()
             UserInputService.MouseBehavior = Enum.MouseBehavior.Default
         end
         print("[DodoHub] Aimbot:", Value)
@@ -325,7 +336,7 @@ MiscTab:CreateButton({
 })
 
 -- ============================================
--- AUTO COLLECT GIFT (v5)
+-- AUTO COLLECT GIFT
 -- ============================================
 function removeSkyPlatform()
     if skyPart and skyPart.Parent then skyPart:Destroy() end
@@ -457,168 +468,143 @@ task.spawn(function()
 end)
 
 -- ============================================
--- PLAYER ESP
+-- SHIFT LOCK HELPER
 -- ============================================
-local espFolder = Instance.new("Folder")
-espFolder.Name = "DodoHubESP"
-espFolder.Parent = game:GetService("CoreGui")
-local espData = {}
+local shiftLockActive = false
 
-local function createESP(targetPlayer)
-    if targetPlayer == player or espData[targetPlayer] then return end
-    local char = targetPlayer.Character
-    if not char then return end
-    local head = char:FindFirstChild("Head")
-    if not head then return end
-
-    local holder = Instance.new("Folder")
-    holder.Name = targetPlayer.Name
-    holder.Parent = espFolder
-
-    local box = Instance.new("BoxHandleAdornment")
-    box.Name = targetPlayer.Name .. "Box"
-    box.Size = Vector3.new(4, 5.5, 3)
-    box.Color3 = Color3.fromRGB(100, 100, 100)
-    box.Transparency = 0.7; box.ZIndex = 0; box.AlwaysOnTop = false
-    box.Visible = false; box.Adornee = char; box.Parent = holder
-
-    local billboard = Instance.new("BillboardGui")
-    billboard.Name = targetPlayer.Name .. "NameTag"
-    billboard.Enabled = false
-    billboard.Size = UDim2.new(0, 200, 0, 50)
-    billboard.AlwaysOnTop = true
-    billboard.StudsOffset = Vector3.new(0, 1.8, 0)
-    billboard.Adornee = head; billboard.Parent = holder
-
-    local label = Instance.new("TextLabel")
-    label.Name = "Tag"; label.BackgroundTransparency = 1
-    label.Position = UDim2.new(0, -50, 0, 0); label.Size = UDim2.new(0, 300, 0, 20)
-    label.TextSize = 15; label.TextColor3 = Color3.fromRGB(100, 100, 100)
-    label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0); label.TextStrokeTransparency = 0.4
-    label.Text = targetPlayer.Name
-    label.Font = Enum.Font.SourceSansBold; label.TextScaled = false
-    label.Parent = billboard
-
-    local highlight = Instance.new("Highlight")
-    highlight.Name = "GetReal"; highlight.Adornee = char
-    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    highlight.FillColor = Color3.fromRGB(255, 0, 0)
-    highlight.Parent = char
-
-    espData[targetPlayer] = { holder = holder, box = box, billboard = billboard, label = label, highlight = highlight }
-end
-
-local function removeESP(targetPlayer)
-    local data = espData[targetPlayer]
-    if data and data.holder then data.holder:Destroy() end
-    espData[targetPlayer] = nil
-end
-
-for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
-Players.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function() task.wait(0.2); if state.PlayerESP then createESP(p) end end) end)
-Players.PlayerRemoving:Connect(function(p) removeESP(p) end)
-
-RunService.RenderStepped:Connect(function()
-    local myHRP = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-    for p, data in pairs(espData) do
-        if not p.Parent then removeESP(p) else
-            if data.box then data.box.Visible = state.PlayerESP end
-            if data.billboard then data.billboard.Enabled = state.PlayerESP end
-            if data.highlight then data.highlight.Enabled = state.PlayerESP end
-            if state.PlayerESP and myHRP and data.label then
-                local head = p.Character and p.Character:FindFirstChild("Head")
-                if head then data.label.Text = p.Name .. " [" .. math.floor((head.Position - myHRP.Position).Magnitude) .. "]" end
-            end
+local function enableShiftLock()
+    if shiftLockActive then return end
+    shiftLockActive = true
+    local playerGui = player:FindFirstChild("PlayerGui")
+    if not playerGui then return end
+    -- Cari ShiftLockController di CoreGui/PlayerGui
+    local control = playerGui:FindFirstChild("ShiftLockController") or game:GetService("CoreGui"):FindFirstChild("ShiftLockController")
+    if control then
+        local ok = pcall(function()
+            control:SetAttribute("ShiftLockEnabled", true)
+        end)
+        if not ok then
+            -- fallback: paksa MouseBehavior LockCenter
+            UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
         end
+    else
+        UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
     end
-end)
+end
+
+local function disableShiftLock()
+    if not shiftLockActive then return end
+    shiftLockActive = false
+    local playerGui = player:FindFirstChild("PlayerGui")
+    if not playerGui then return end
+    local control = playerGui:FindFirstChild("ShiftLockController") or game:GetService("CoreGui"):FindFirstChild("ShiftLockController")
+    if control then
+        pcall(function()
+            control:SetAttribute("ShiftLockEnabled", false)
+        end)
+    end
+end
 
 -- ============================================
--- PVP FARM + AIMBOT LOCK (FIX)
+-- PVP FARM + AIMBOT (CACHED TARGET)
 -- ============================================
 local function getTargetPlayer()
     if not state.TargetPlayerName then return nil end
     local p = Players:FindFirstChild(state.TargetPlayerName)
-    if p and p ~= player and p.Character then return p end
+    if p and p ~= player then return p end
     return nil
 end
 
-local function getHitPosition(targetHRP)
-    local base = targetHRP.Position
-    local dist = state.PvpDistance
-    if state.HitPosition == "Bawah" then return base + Vector3.new(0, -dist, 0) end
-    if state.HitPosition == "Atas" then return base + Vector3.new(0, dist, 0) end
-    if state.HitPosition == "Belakang" then return base - targetHRP.CFrame.LookVector * dist end
-    if state.HitPosition == "Kiri" then return base - targetHRP.CFrame.RightVector * dist end
-    if state.HitPosition == "Kanan" then return base + targetHRP.CFrame.RightVector * dist end
-    return base
+local function getTargetPosition(target)
+    if not target then return nil, nil end
+    local char = target.Character
+    if char then
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            lastTargetPos = hrp.Position
+            lastTargetTime = tick()
+            return hrp.Position, hrp
+        end
+        local ok, pivot = pcall(function() return char:GetPivot().Position end)
+        if ok and pivot then
+            lastTargetPos = pivot
+            lastTargetTime = tick()
+            return pivot, nil
+        end
+    end
+    if lastTargetPos and (tick() - lastTargetTime) < 15 then
+        return lastTargetPos, nil
+    end
+    return nil, nil
 end
 
--- AIMBOT: kunci kamera + paksa Mouse.Hit mengarah ke target
--- dengan memindahkan mouse virtual ke tengah layar dan lookAt target
+local function getHitPosition(basePos, targetHRP)
+    local dist = state.PvpDistance
+    local cf = targetHRP and targetHRP.CFrame or CFrame.new(basePos)
+    if state.HitPosition == "Bawah" then return basePos + Vector3.new(0, -dist, 0) end
+    if state.HitPosition == "Atas" then return basePos + Vector3.new(0, dist, 0) end
+    if state.HitPosition == "Belakang" then return basePos - cf.LookVector * dist end
+    if state.HitPosition == "Kiri" then return basePos - cf.RightVector * dist end
+    if state.HitPosition == "Kanan" then return basePos + cf.RightVector * dist end
+    return basePos
+end
+
 local aimbotConn
 local function startAimbot()
     if aimbotConn then return end
     aimbotConn = RunService.RenderStepped:Connect(function()
         if not state.Aimbot then
+            if shiftLockActive then disableShiftLock() end
             UserInputService.MouseBehavior = Enum.MouseBehavior.Default
             return
         end
         local target = getTargetPlayer()
         if not target then return end
-        local targetChar = target.Character
-        if not targetChar then return end
-        local targetPart = targetChar:FindFirstChild("Head") or targetChar:FindFirstChild("HumanoidRootPart")
-        if not targetPart then return end
+        local pos = getTargetPosition(target)
+        if not pos then return end
 
         local camera = workspace.CurrentCamera
-        local myChar = player.Character
-        local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        local myHRP = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
         if not myHRP then return end
 
-        -- 1) Kunci mouse di tengah
+        -- Pastikan shiftlock aktif
+        if not shiftLockActive then enableShiftLock() end
         UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 
-        -- 2) Kamera lookAt ke target (ini yang bikin Mouse.Hit mengarah ke target)
-        camera.CFrame = CFrame.new(camera.CFrame.Position, targetPart.Position)
+        camera.CFrame = CFrame.new(camera.CFrame.Position, pos)
 
-        -- 3) Paksa rotasi karakter menghadap target (untuk skill yang ikut hadap badan)
-        local lookDir = (targetPart.Position - myHRP.Position).Unit
+        local lookDir = (pos - myHRP.Position).Unit
         local flatDir = Vector3.new(lookDir.X, 0, lookDir.Z)
         if flatDir.Magnitude > 0.01 then
             myHRP.CFrame = CFrame.lookAt(myHRP.Position, myHRP.Position + flatDir)
         end
     end)
 end
-
 startAimbot()
 
--- Auto Farm Player: teleport ke posisi hit + fire skill ke target
 task.spawn(function()
     while true do
-        task.wait(0.8)
+        task.wait(0.5)
         if not state.AutoFarmPlayer then continue end
         local target = getTargetPlayer()
         if not target then continue end
-        local targetChar = target.Character
-        if not targetChar then continue end
-        local targetHRP = targetChar:FindFirstChild("HumanoidRootPart")
-        if not targetHRP then continue end
+        local pos, targetHRP = getTargetPosition(target)
+        if not pos then
+            task.wait(0.3)
+            continue
+        end
 
         local char = player.Character
-        if not char then continue end
-        local hrp = char:FindFirstChild("HumanoidRootPart")
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
         if not hrp then continue end
 
-        -- Teleport ke posisi hit yang dipilih
-        local hitPos = getHitPosition(targetHRP)
+        local hitPos = getHitPosition(pos, targetHRP)
         hrp.CFrame = CFrame.new(hitPos)
 
-        -- Fire skill ke posisi target (bukan posisi hit offset)
         if CombatRemote then
             for _, skill in ipairs(state.SelectedSkills) do
                 pcall(function()
-                    CombatRemote:FireServer("UseSkill", skill, targetHRP.Position)
+                    CombatRemote:FireServer("UseSkill", skill, pos)
                 end)
             end
         end
@@ -636,4 +622,4 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
-print("[DodoHub] Loaded - Aimbot Lock Fixed")
+print("[DodoHub] Loaded - Aimbot + ShiftLock + Cached Target")
