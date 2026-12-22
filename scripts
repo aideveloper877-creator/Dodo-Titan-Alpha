@@ -1,5 +1,6 @@
 -- ============================================
 -- DODO HUB 1.0 - TITAN ALPHA (Rayfield UI)
+-- Aimbot Lock + PVP Farm
 -- ============================================
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -10,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 local VirtualUser = game:GetService("VirtualUser")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 
@@ -115,7 +117,6 @@ FarmingTab:CreateToggle({
             waitingNotif = false
             removeSkyPlatform()
         end
-        print("[DodoHub] AutoCollectGift:", Value)
     end,
 })
 
@@ -124,7 +125,6 @@ FarmingTab:CreateToggle({
 -- ============================================
 local PvpFarmSection = FarmingTab:CreateSection("PVP Farm")
 
--- Toggle Auto Farm Player
 FarmingTab:CreateToggle({
     Name = "Start Auto Farm Player",
     CurrentValue = false,
@@ -135,18 +135,19 @@ FarmingTab:CreateToggle({
     end,
 })
 
--- Toggle Aimbot ke target terpilih saja
 FarmingTab:CreateToggle({
-    Name = "Aimbot (ke target terpilih saja)",
+    Name = "Aimbot (Lock Target)",
     CurrentValue = false,
     Flag = "Aimbot",
     Callback = function(Value)
         state.Aimbot = Value
+        if not Value then
+            UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+        end
         print("[DodoHub] Aimbot:", Value)
     end,
 })
 
--- Selection player yang ada di server
 local function getOtherPlayerNames()
     local list = {}
     for _, p in ipairs(Players:GetPlayers()) do
@@ -164,13 +165,11 @@ FarmingTab:CreateDropdown({
     MultipleOptions = false,
     Flag = "TargetPlayer",
     Callback = function(Option)
-        -- Rayfield dropdown single return string
         state.TargetPlayerName = Option[1]
         print("[DodoHub] Target player:", state.TargetPlayerName)
     end,
 })
 
--- Selection skill 1-6 (multi pilih)
 FarmingTab:CreateDropdown({
     Name = "Skill yang dipakai",
     Options = {"Attack1", "Attack2", "Attack3", "Attack4", "Attack5", "Attack6"},
@@ -179,11 +178,9 @@ FarmingTab:CreateDropdown({
     Flag = "SelectedSkills",
     Callback = function(Options)
         state.SelectedSkills = Options
-        print("[DodoHub] Skills:", table.concat(Options, ", "))
     end,
 })
 
--- Selection posisi hit
 FarmingTab:CreateDropdown({
     Name = "Posisi Hit",
     Options = {"Bawah", "Atas", "Belakang", "Kiri", "Kanan"},
@@ -192,11 +189,9 @@ FarmingTab:CreateDropdown({
     Flag = "HitPosition",
     Callback = function(Option)
         state.HitPosition = Option[1]
-        print("[DodoHub] Hit position:", state.HitPosition)
     end,
 })
 
--- Slider jarak PVP + Input kolom manual
 FarmingTab:CreateSlider({
     Name = "PVP Distance (Studs)",
     Range = {1, 10},
@@ -206,7 +201,6 @@ FarmingTab:CreateSlider({
     Flag = "PvpDistance",
     Callback = function(Value)
         state.PvpDistance = Value
-        print("[DodoHub] PVP Distance:", Value)
     end,
 })
 
@@ -220,15 +214,15 @@ FarmingTab:CreateInput({
         if num then
             num = math.clamp(math.floor(num), 1, 10)
             state.PvpDistance = num
-            print("[DodoHub] PVP Distance dari input:", num)
-            -- update slider via Rayfield API
-            Rayfield:SetSlider("PvpDistance", num)
+            pcall(function()
+                Rayfield:SetSlider("PvpDistance", num)
+            end)
         end
     end,
 })
 
 -- ============================================
--- PLAYER (tanpa section)
+-- PLAYER
 -- ============================================
 PlayerTab:CreateSlider({
     Name = "WalkSpeed",
@@ -266,7 +260,6 @@ PlayerTab:CreateToggle({
     Flag = "PlayerESP",
     Callback = function(Value)
         state.PlayerESP = Value
-        print("[DodoHub] PlayerESP:", Value)
     end,
 })
 
@@ -291,8 +284,7 @@ MiscTab:CreateButton({
             end
         end
         if #servers > 0 then
-            local pick = servers[math.random(1, #servers)]
-            TeleportService:TeleportToPlaceInstance(game.PlaceId, pick, player)
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, servers[math.random(1, #servers)], player)
         end
     end,
 })
@@ -314,11 +306,9 @@ MiscTab:CreateButton({
         local bestId, bestPlaying = nil, math.huge
         if data and data.data then
             for _, s in ipairs(data.data) do
-                if s.id ~= game.JobId and s.playing < s.maxPlayers then
-                    if s.playing < bestPlaying then
-                        bestPlaying = s.playing
-                        bestId = s.id
-                    end
+                if s.id ~= game.JobId and s.playing < s.maxPlayers and s.playing < bestPlaying then
+                    bestPlaying = s.playing
+                    bestId = s.id
                 end
             end
         end
@@ -338,11 +328,9 @@ MiscTab:CreateButton({
         local bestId, bestPlaying = nil, math.huge
         if data and data.data then
             for _, s in ipairs(data.data) do
-                if s.id ~= game.JobId and s.playing < s.maxPlayers then
-                    if s.playing < bestPlaying then
-                        bestPlaying = s.playing
-                        bestId = s.id
-                    end
+                if s.id ~= game.JobId and s.playing < s.maxPlayers and s.playing < bestPlaying then
+                    bestPlaying = s.playing
+                    bestId = s.id
                 end
             end
         end
@@ -392,7 +380,7 @@ MiscTab:CreateButton({
 })
 
 -- ============================================
--- LOGIKA AUTO COLLECT GIFT (v5) - tidak diubah
+-- LOGIKA AUTO COLLECT GIFT (v5)
 -- ============================================
 function removeSkyPlatform()
     if skyPart and skyPart.Parent then skyPart:Destroy() end
@@ -573,7 +561,7 @@ task.spawn(function()
 end)
 
 -- ============================================
--- LOGIKA PLAYER ESP
+-- PLAYER ESP
 -- ============================================
 local espFolder = Instance.new("Folder")
 espFolder.Name = "DodoHubESP"
@@ -630,13 +618,7 @@ local function createESP(targetPlayer)
     highlight.FillColor = Color3.fromRGB(255, 0, 0)
     highlight.Parent = targetPlayer.Character
 
-    espData[targetPlayer] = {
-        holder = holder,
-        box = box,
-        billboard = billboard,
-        label = label,
-        highlight = highlight,
-    }
+    espData[targetPlayer] = { holder = holder, box = box, billboard = billboard, label = label, highlight = highlight }
 
     targetPlayer.CharacterAdded:Connect(function(newChar)
         if espData[targetPlayer] then
@@ -666,24 +648,14 @@ local function removeESP(targetPlayer)
     espData[targetPlayer] = nil
 end
 
-for _, p in ipairs(Players:GetPlayers()) do
-    createESP(p)
-end
+for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
 Players.PlayerAdded:Connect(function(p)
     p.CharacterAdded:Connect(function()
-        if state.PlayerESP then
-            task.wait(0.2)
-            createESP(p)
-        end
+        if state.PlayerESP then task.wait(0.2); createESP(p) end
     end)
-    if state.PlayerESP then
-        task.wait(0.2)
-        createESP(p)
-    end
+    if state.PlayerESP then task.wait(0.2); createESP(p) end
 end)
-Players.PlayerRemoving:Connect(function(p)
-    removeESP(p)
-end)
+Players.PlayerRemoving:Connect(function(p) removeESP(p) end)
 
 RunService.RenderStepped:Connect(function()
     local myChar = player.Character
@@ -695,12 +667,10 @@ RunService.RenderStepped:Connect(function()
             if data.box then data.box.Visible = state.PlayerESP end
             if data.billboard then data.billboard.Enabled = state.PlayerESP end
             if data.highlight then data.highlight.Enabled = state.PlayerESP end
-
             if state.PlayerESP and myHRP and data.label then
                 local head = p.Character and p.Character:FindFirstChild("Head")
                 if head then
-                    local dist = math.floor((head.Position - myHRP.Position).Magnitude)
-                    data.label.Text = p.Name .. " [" .. dist .. "]"
+                    data.label.Text = p.Name .. " [" .. math.floor((head.Position - myHRP.Position).Magnitude) .. "]"
                 end
             end
         end
@@ -708,50 +678,79 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ============================================
--- LOGIKA PVP FARM
+-- LOGIKA PVP FARM + AIMBOT LOCK
 -- ============================================
 local function getTargetPlayer()
     if not state.TargetPlayerName then return nil end
     local p = Players:FindFirstChild(state.TargetPlayerName)
-    if p and p ~= player and p.Character then
-        return p
-    end
+    if p and p ~= player and p.Character then return p end
     return nil
 end
 
-local function getHitPosition(targetHRP, targetChar)
+local function getHitPosition(targetHRP)
     local base = targetHRP.Position
     local dist = state.PvpDistance
     local pos = state.HitPosition
-    if pos == "Bawah" then
-        return base + Vector3.new(0, -dist, 0)
-    elseif pos == "Atas" then
-        return base + Vector3.new(0, dist, 0)
-    elseif pos == "Belakang" then
-        local look = targetHRP.CFrame.LookVector
-        return base - look * dist
-    elseif pos == "Kiri" then
-        local right = targetHRP.CFrame.RightVector
-        return base - right * dist
-    elseif pos == "Kanan" then
-        local right = targetHRP.CFrame.RightVector
-        return base + right * dist
-    end
+    if pos == "Bawah" then return base + Vector3.new(0, -dist, 0) end
+    if pos == "Atas" then return base + Vector3.new(0, dist, 0) end
+    if pos == "Belakang" then return base - targetHRP.CFrame.LookVector * dist end
+    if pos == "Kiri" then return base - targetHRP.CFrame.RightVector * dist end
+    if pos == "Kanan" then return base + targetHRP.CFrame.RightVector * dist end
     return base
 end
 
--- Aimbot: arahkan kamera ke target
-RunService.RenderStepped:Connect(function()
-    if not state.Aimbot then return end
-    local target = getTargetPlayer()
-    if not target then return end
-    local targetHead = target.Character and target.Character:FindFirstChild("Head")
-    if not targetHead then return end
-    local camera = workspace.CurrentCamera
-    camera.CFrame = CFrame.new(camera.CFrame.Position, targetHead.Position)
-end)
+-- AIMBOT LOCK: paksa kamera & mouse selalu mengarah ke target
+local aimbotConn
+local function startAimbot()
+    if aimbotConn then return end
+    aimbotConn = RunService.RenderStepped:Connect(function()
+        if not state.Aimbot then return end
+        local target = getTargetPlayer()
+        if not target then return end
+        local targetChar = target.Character
+        if not targetChar then return end
+        local targetHRP = targetChar:FindFirstChild("HumanoidRootPart")
+        local targetHead = targetChar:FindFirstChild("Head") or targetHRP
+        if not targetHead then return end
 
--- Auto Farm Player: teleport dekat target lalu fire skill ke posisi hit
+        local camera = workspace.CurrentCamera
+        local myChar = player.Character
+        local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+        if not myHRP then return end
+
+        -- 1) Kunci pusat mouse di tengah layar
+        UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+
+        -- 2) Kunci arah kamera ke target (lookAt)
+        local aimPos = targetHead.Position
+        camera.CFrame = CFrame.new(camera.CFrame.Position, aimPos)
+
+        -- 3) Paksa Mouse.Hit & Mouse.Target ke arah target agar skill
+        --    proyektil/atomic mengikuti arah hadap mouse
+        local mouse = player:GetMouse()
+        if mouse then
+            -- Set posisi virtual mouse di screen ke tengah
+            -- Rayfield / executor tidak bisa set mouse.Hit langsung,
+            -- tapi karena kamera sudah lookAt, arah Mouse.Hit mengikuti kamera.
+            -- Set camera.CFrame di atas sudah cukup untuk LockCenter.
+        end
+
+        -- 4) Putar HumanoidRootPart agar sejajar dengan arah kamera (biar
+        --    skill yang mengikuti hadap karakter juga ikut ke target)
+        local lookDir = (aimPos - myHRP.Position).Unit
+        local flatDir = Vector3.new(lookDir.X, 0, lookDir.Z)
+        if flatDir.Magnitude > 0.01 then
+            local newCF = CFrame.lookAt(myHRP.Position, myHRP.Position + flatDir)
+            hrpRotationTarget = newCF
+            myHRP.CFrame = newCF + Vector3.new(0, 0, 0)
+        end
+    end)
+end
+
+local hrpRotationTarget = nil
+startAimbot()
+
+-- Auto Farm Player: teleport dekat target lalu fire skill
 task.spawn(function()
     while true do
         task.wait(0.8)
@@ -768,11 +767,9 @@ task.spawn(function()
         local hrp = char:FindFirstChild("HumanoidRootPart")
         if not hrp then continue end
 
-        -- teleport ke posisi hit
-        local hitPos = getHitPosition(targetHRP, targetChar)
+        local hitPos = getHitPosition(targetHRP)
         hrp.CFrame = CFrame.new(hitPos)
 
-        -- fire skill yang dipilih
         if CombatRemote then
             for _, skill in ipairs(state.SelectedSkills) do
                 pcall(function()
@@ -794,4 +791,4 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
-print("[DodoHub] Loaded for Titan Alpha - PVP Farm & Sub-sections added")
+print("[DodoHub] Loaded for Titan Alpha - Aimbot Lock + PVP Farm")
