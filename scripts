@@ -1,6 +1,6 @@
 -- ============================================
 -- DODO HUB 1.0 - TITAN ALPHA (Rayfield UI)
--- + Shiftlock Aimbot + Cached Target
+-- + Language Selector (Roblox Locales, default English)
 -- ============================================
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -12,6 +12,7 @@ local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 local VirtualUser = game:GetService("VirtualUser")
 local UserInputService = game:GetService("UserInputService")
+local LocalizationService = game:GetService("LocalizationService")
 
 local player = Players.LocalPlayer
 
@@ -39,6 +40,7 @@ local state = {
     SelectedSkills = {"Attack1"},
     HitPosition = "Bawah",
     PvpDistance = 5,
+    Language = "en",
 }
 
 local GIFT_FOLDER_NAME = "GiftDrops"
@@ -47,7 +49,7 @@ local SCAN_INTERVAL = 1.5
 local NOTIF_SCAN_INTERVAL = 0.5
 local NOTIF_DELAY = 5
 local VERIFY_PASSES = 3
-local VERIFY_GAP =2
+local VERIFY_GAP = 2
 local SKY_HEIGHT = 500
 local NOTIF_DEBOUNCE = 8
 
@@ -59,7 +61,6 @@ local skyPart = nil
 local remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
 local CombatRemote = remotes and remotes:WaitForChild("CombatRemote", 5)
 
--- Cache target position
 local lastTargetPos = nil
 local lastTargetTime = 0
 
@@ -336,6 +337,79 @@ MiscTab:CreateButton({
 })
 
 -- ============================================
+-- MISC - BAHASA
+-- ============================================
+MiscTab:CreateSection("Bahasa")
+
+local LANGUAGE_OPTIONS = {
+    "English (en)",
+    "Bahasa Indonesia (id)",
+    "Bahasa Melayu (ms)",
+    "Filipino (fil)",
+    "Tiếng Việt (vi)",
+    "ไทย (th)",
+    "中文(简体) (zh-cn)",
+    "中文(繁體) (zh-tw)",
+    "日本語 (ja)",
+    "한국어 (ko)",
+    "Español (es)",
+    "Español (México) (es-mx)",
+    "Português (pt-br)",
+    "Português (pt)",
+    "Français (fr)",
+    "Deutsch (de)",
+    "Italiano (it)",
+    "Nederlands (nl)",
+    "Polski (pl)",
+    "Русский (ru)",
+    "Türkçe (tr)",
+    "العربية (ar)",
+    "हिन्दी (hi)",
+    "বাংলা (bn)",
+    "Українська (uk)",
+    "Čeština (cs)",
+    "Dansk (da)",
+    "Suomi (fi)",
+    "Norsk (no)",
+    "Svenska (sv)",
+}
+
+local function parseLocaleCode(option)
+    -- contoh: "English (en)" -> "en"
+    local code = string.match(option, "%((.-)%)")
+    return code or "en"
+end
+
+local function applyLanguage(option)
+    local code = parseLocaleCode(option)
+    state.Language = code
+    local ok = pcall(function()
+        LocalizationService:SetLocaleId(code)
+    end)
+    if ok then
+        print("[DodoHub] Bahasa diset ke:", code)
+    else
+        print("[DodoHub] Gagal set bahasa:", code)
+    end
+end
+
+-- default English saat script load
+applyLanguage("English (en)")
+
+MiscTab:CreateDropdown({
+    Name = "Pilih Bahasa",
+    Options = LANGUAGE_OPTIONS,
+    CurrentOption = {"English (en)"},
+    MultipleOptions = false,
+    Flag = "LanguageDropdown",
+    Callback = function(Option)
+        if Option and Option[1] then
+            applyLanguage(Option[1])
+        end
+    end,
+})
+
+-- ============================================
 -- AUTO COLLECT GIFT
 -- ============================================
 function removeSkyPlatform()
@@ -477,14 +551,12 @@ local function enableShiftLock()
     shiftLockActive = true
     local playerGui = player:FindFirstChild("PlayerGui")
     if not playerGui then return end
-    -- Cari ShiftLockController di CoreGui/PlayerGui
     local control = playerGui:FindFirstChild("ShiftLockController") or game:GetService("CoreGui"):FindFirstChild("ShiftLockController")
     if control then
         local ok = pcall(function()
             control:SetAttribute("ShiftLockEnabled", true)
         end)
         if not ok then
-            -- fallback: paksa MouseBehavior LockCenter
             UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
         end
     else
@@ -506,7 +578,7 @@ local function disableShiftLock()
 end
 
 -- ============================================
--- PVP FARM + AIMBOT (CACHED TARGET)
+-- PVP FARM + AIMBOT
 -- ============================================
 local function getTargetPlayer()
     if not state.TargetPlayerName then return nil end
@@ -567,7 +639,6 @@ local function startAimbot()
         local myHRP = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
         if not myHRP then return end
 
-        -- Pastikan shiftlock aktif
         if not shiftLockActive then enableShiftLock() end
         UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 
@@ -622,4 +693,4 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
-print("[DodoHub] Loaded - Aimbot + ShiftLock + Cached Target")
+print("[DodoHub] Loaded - Language Selector Added (default English)")
