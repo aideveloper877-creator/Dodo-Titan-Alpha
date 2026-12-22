@@ -1,6 +1,5 @@
 -- ============================================
--- DODO HUB 1.0 - TITAN ALPHA (Rayfield UI)
--- Aimbot Lock + PVP Farm
+-- DODO HUB 1.0 - TITAN ALPHA (FIX AIMBOT LOCK)
 -- ============================================
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -20,16 +19,8 @@ local Window = Rayfield:CreateWindow({
     Name = "Dodo Hub | Titan Alpha",
     LoadingTitle = "Dodo Hub",
     LoadingSubtitle = "Titan Alpha Script",
-    ConfigurationSaving = {
-        Enabled = false,
-        FolderName = nil,
-        FileName = "DodoHub_TitanAlpha"
-    },
-    Discord = {
-        Enabled = false,
-        Invite = "noinvitelink",
-        RememberJoins = true
-    },
+    ConfigurationSaving = { Enabled = false, FolderName = nil, FileName = "DodoHub_TitanAlpha" },
+    Discord = { Enabled = false, Invite = "noinvitelink", RememberJoins = true },
     KeySystem = false
 })
 
@@ -40,8 +31,6 @@ local state = {
     WalkSpeed = 16,
     JumpPower = 50,
     AntiAFK = false,
-
-    -- PVP
     AutoFarmPlayer = false,
     Aimbot = false,
     TargetPlayerName = nil,
@@ -50,7 +39,6 @@ local state = {
     PvpDistance = 5,
 }
 
--- ===== CONFIG AUTO GIFT =====
 local GIFT_FOLDER_NAME = "GiftDrops"
 local GIFT_OBJECT_NAME = "Gift"
 local SCAN_INTERVAL = 1.5
@@ -74,38 +62,30 @@ local FarmingTab = Window:CreateTab("🌾 Farming", nil)
 local PlayerTab = Window:CreateTab("👤 Player", nil)
 local MiscTab = Window:CreateTab("⚙️ Misc", nil)
 
--- ===== NOTIF =====
 Rayfield:Notify({
     Title = "Dodo Hub Loaded",
     Content = "Titan Alpha script siap dipakai",
     Duration = 4,
     Image = 4483362458,
-    Actions = {
-        Ignore = {
-            Name = "Okay!",
-            Callback = function() end
-        }
-    }
+    Actions = { Ignore = { Name = "Okay!", Callback = function() end } }
 })
 
 -- ============================================
--- FARMING - Section: Auto Farm
+-- FARMING
 -- ============================================
-local FarmSection = FarmingTab:CreateSection("Auto Farm")
+FarmingTab:CreateSection("Auto Farm")
 
 FarmingTab:CreateToggle({
     Name = "Auto Farm Buildings (Disabled For Adjustment)",
     CurrentValue = false,
     Flag = "AutoFarmBuildings",
     Callback = function(Value)
-        if Value then
-            print("[DodoHub] AutoFarmBuildings dinonaktifkan untuk penyesuaian.")
-        end
+        if Value then print("[DodoHub] AutoFarmBuildings dinonaktifkan.") end
     end,
 })
 
 FarmingTab:CreateToggle({
-    Name = "Auto Collect Gift (v5)",
+    Name = "Auto Collect Gift",
     CurrentValue = false,
     Flag = "AutoCollectGift",
     Callback = function(Value)
@@ -121,9 +101,9 @@ FarmingTab:CreateToggle({
 })
 
 -- ============================================
--- FARMING - Section: PVP Farm
+-- PVP FARM
 -- ============================================
-local PvpFarmSection = FarmingTab:CreateSection("PVP Farm")
+FarmingTab:CreateSection("PVP Farm")
 
 FarmingTab:CreateToggle({
     Name = "Start Auto Farm Player",
@@ -151,9 +131,7 @@ FarmingTab:CreateToggle({
 local function getOtherPlayerNames()
     local list = {}
     for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= player then
-            table.insert(list, p.Name)
-        end
+        if p ~= player then table.insert(list, p.Name) end
     end
     return list
 end
@@ -166,7 +144,7 @@ FarmingTab:CreateDropdown({
     Flag = "TargetPlayer",
     Callback = function(Option)
         state.TargetPlayerName = Option[1]
-        print("[DodoHub] Target player:", state.TargetPlayerName)
+        print("[DodoHub] Target:", state.TargetPlayerName)
     end,
 })
 
@@ -176,9 +154,7 @@ FarmingTab:CreateDropdown({
     CurrentOption = {"Attack1"},
     MultipleOptions = true,
     Flag = "SelectedSkills",
-    Callback = function(Options)
-        state.SelectedSkills = Options
-    end,
+    Callback = function(Options) state.SelectedSkills = Options end,
 })
 
 FarmingTab:CreateDropdown({
@@ -187,9 +163,7 @@ FarmingTab:CreateDropdown({
     CurrentOption = {"Bawah"},
     MultipleOptions = false,
     Flag = "HitPosition",
-    Callback = function(Option)
-        state.HitPosition = Option[1]
-    end,
+    Callback = function(Option) state.HitPosition = Option[1] end,
 })
 
 FarmingTab:CreateSlider({
@@ -199,9 +173,7 @@ FarmingTab:CreateSlider({
     Suffix = "studs",
     CurrentValue = 5,
     Flag = "PvpDistance",
-    Callback = function(Value)
-        state.PvpDistance = Value
-    end,
+    Callback = function(Value) state.PvpDistance = Value end,
 })
 
 FarmingTab:CreateInput({
@@ -214,9 +186,7 @@ FarmingTab:CreateInput({
         if num then
             num = math.clamp(math.floor(num), 1, 10)
             state.PvpDistance = num
-            pcall(function()
-                Rayfield:SetSlider("PvpDistance", num)
-            end)
+            pcall(function() Rayfield:SetSlider("PvpDistance", num) end)
         end
     end,
 })
@@ -226,30 +196,22 @@ FarmingTab:CreateInput({
 -- ============================================
 PlayerTab:CreateSlider({
     Name = "WalkSpeed",
-    Range = {1, 350},
-    Increment = 1,
-    Suffix = "Speed",
-    CurrentValue = 16,
+    Range = {1, 350}, Increment = 1, Suffix = "Speed", CurrentValue = 16,
     Flag = "WalkSpeedSlider",
     Callback = function(Value)
         state.WalkSpeed = Value
-        local char = player.Character
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
         if hum then hum.WalkSpeed = Value end
     end,
 })
 
 PlayerTab:CreateSlider({
     Name = "JumpPower",
-    Range = {1, 350},
-    Increment = 1,
-    Suffix = "Power",
-    CurrentValue = 50,
+    Range = {1, 350}, Increment = 1, Suffix = "Power", CurrentValue = 50,
     Flag = "JumpPowerSlider",
     Callback = function(Value)
         state.JumpPower = Value
-        local char = player.Character
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
         if hum then hum.JumpPower = Value end
     end,
 })
@@ -258,9 +220,7 @@ PlayerTab:CreateToggle({
     Name = "Player ESP (Nama + Jarak + Highlight)",
     CurrentValue = false,
     Flag = "PlayerESP",
-    Callback = function(Value)
-        state.PlayerESP = Value
-    end,
+    Callback = function(Value) state.PlayerESP = Value end,
 })
 
 -- ============================================
@@ -291,9 +251,7 @@ MiscTab:CreateButton({
 
 MiscTab:CreateButton({
     Name = "Rejoin Server",
-    Callback = function()
-        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
-    end,
+    Callback = function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player) end,
 })
 
 MiscTab:CreateButton({
@@ -307,14 +265,11 @@ MiscTab:CreateButton({
         if data and data.data then
             for _, s in ipairs(data.data) do
                 if s.id ~= game.JobId and s.playing < s.maxPlayers and s.playing < bestPlaying then
-                    bestPlaying = s.playing
-                    bestId = s.id
+                    bestPlaying = s.playing; bestId = s.id
                 end
             end
         end
-        if bestId then
-            TeleportService:TeleportToPlaceInstance(game.PlaceId, bestId, player)
-        end
+        if bestId then TeleportService:TeleportToPlaceInstance(game.PlaceId, bestId, player) end
     end,
 })
 
@@ -329,14 +284,11 @@ MiscTab:CreateButton({
         if data and data.data then
             for _, s in ipairs(data.data) do
                 if s.id ~= game.JobId and s.playing < s.maxPlayers and s.playing < bestPlaying then
-                    bestPlaying = s.playing
-                    bestId = s.id
+                    bestPlaying = s.playing; bestId = s.id
                 end
             end
         end
-        if bestId then
-            TeleportService:TeleportToPlaceInstance(game.PlaceId, bestId, player)
-        end
+        if bestId then TeleportService:TeleportToPlaceInstance(game.PlaceId, bestId, player) end
     end,
 })
 
@@ -344,9 +296,7 @@ MiscTab:CreateToggle({
     Name = "Anti AFK",
     CurrentValue = false,
     Flag = "AntiAFK",
-    Callback = function(Value)
-        state.AntiAFK = Value
-    end,
+    Callback = function(Value) state.AntiAFK = Value end,
 })
 
 player.Idled:Connect(function()
@@ -359,14 +309,9 @@ end)
 
 MiscTab:CreateSlider({
     Name = "Auto Gift - Delay Setelah Notif",
-    Range = {0, 30},
-    Increment = 1,
-    Suffix = "detik",
-    CurrentValue = NOTIF_DELAY,
+    Range = {0, 30}, Increment = 1, Suffix = "detik", CurrentValue = NOTIF_DELAY,
     Flag = "GiftDelay",
-    Callback = function(Value)
-        NOTIF_DELAY = Value
-    end,
+    Callback = function(Value) NOTIF_DELAY = Value end,
 })
 
 MiscTab:CreateButton({
@@ -380,7 +325,7 @@ MiscTab:CreateButton({
 })
 
 -- ============================================
--- LOGIKA AUTO COLLECT GIFT (v5)
+-- AUTO COLLECT GIFT (v5)
 -- ============================================
 function removeSkyPlatform()
     if skyPart and skyPart.Parent then skyPart:Destroy() end
@@ -392,9 +337,7 @@ local function createSkyPlatform()
     local part = Instance.new("Part")
     part.Name = "DodoHubSkyPlatform"
     part.Size = Vector3.new(50, 2, 50)
-    part.Anchored = true
-    part.CanCollide = true
-    part.Transparency = 0
+    part.Anchored = true; part.CanCollide = true; part.Transparency = 0
     part.Color = Color3.fromRGB(100, 180, 255)
     part.Material = Enum.Material.SmoothPlastic
     part.Position = Vector3.new(0, SKY_HEIGHT, 0)
@@ -405,17 +348,11 @@ end
 
 local function teleportToSky()
     local part = createSkyPlatform()
-    local character = player.Character
-    if not character then return false end
-    local hrp = character:FindFirstChild("HumanoidRootPart")
-    if not hrp then return false end
-    hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, 5, 0))
-    return true
+    local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if hrp then hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, 5, 0)) end
 end
 
-local function getGiftFolder()
-    return workspace:FindFirstChild(GIFT_FOLDER_NAME)
-end
+local function getGiftFolder() return workspace:FindFirstChild(GIFT_FOLDER_NAME) end
 
 local function getGiftPosition(obj)
     if obj:IsA("BasePart") then return obj.Position end
@@ -429,32 +366,21 @@ local function getGiftPosition(obj)
 end
 
 local function teleportToGift(pos)
-    local character = player.Character
-    if not character then return false end
-    local hrp = character:FindFirstChild("HumanoidRootPart")
-    if not hrp then return false end
-    hrp.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
-    return true
+    local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if hrp then hrp.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0)) end
 end
 
 local function collectAllGifts()
     while true do
         local folder = getGiftFolder()
         if not folder then return false end
-
         local target = nil
         for _, obj in ipairs(folder:GetChildren()) do
-            if obj.Name == GIFT_OBJECT_NAME and not taken[obj] then
-                target = obj
-                break
-            end
+            if obj.Name == GIFT_OBJECT_NAME and not taken[obj] then target = obj; break end
         end
         if not target then return true end
-
         local pos = getGiftPosition(target)
-        if pos and teleportToGift(pos) then
-            taken[target] = true
-        end
+        if pos then taken[target] = true; teleportToGift(pos) end
         task.wait(SCAN_INTERVAL)
     end
 end
@@ -466,14 +392,9 @@ local function verifyAllTaken()
         if not folder then return true end
         local missed = false
         for _, obj in ipairs(folder:GetChildren()) do
-            if obj.Name == GIFT_OBJECT_NAME and not taken[obj] then
-                missed = true
-                break
-            end
+            if obj.Name == GIFT_OBJECT_NAME and not taken[obj] then missed = true; break end
         end
-        if missed then
-            collectAllGifts()
-        end
+        if missed then collectAllGifts() end
     end
     return true
 end
@@ -481,47 +402,27 @@ end
 task.spawn(function()
     while true do
         task.wait(SCAN_INTERVAL)
-        if not state.AutoCollectGift then continue end
-        if waitingNotif then continue end
-
-        local character = player.Character
-        if not character or not character:FindFirstChild("HumanoidRootPart") then continue end
-
+        if not state.AutoCollectGift or waitingNotif then continue end
+        local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp then continue end
         local folder = getGiftFolder()
-        if not folder then
-            state.AutoCollectGift = false
-            continue
-        end
-
-        local ok = collectAllGifts()
-        if not ok then
-            state.AutoCollectGift = false
-            continue
-        end
-
+        if not folder then state.AutoCollectGift = false; continue end
+        if not collectAllGifts() then state.AutoCollectGift = false; continue end
         verifyAllTaken()
-
         local folder2 = getGiftFolder()
         local remaining = 0
         if folder2 then
             for _, obj in ipairs(folder2:GetChildren()) do
-                if obj.Name == GIFT_OBJECT_NAME and not taken[obj] then
-                    remaining = remaining + 1
-                end
+                if obj.Name == GIFT_OBJECT_NAME and not taken[obj] then remaining = remaining + 1 end
             end
         end
-
-        if remaining == 0 then
-            teleportToSky()
-            waitingNotif = true
-        end
+        if remaining == 0 then teleportToSky(); waitingNotif = true end
     end
 end)
 
 local function containsBoth(text)
     local lower = string.lower(text)
-    return string.find(lower, "santilla", 1, true) ~= nil
-        and string.find(lower, "gift", 1, true) ~= nil
+    return string.find(lower, "santilla", 1, true) ~= nil and string.find(lower, "gift", 1, true) ~= nil
 end
 
 local function scanForNotif(root)
@@ -540,21 +441,16 @@ task.spawn(function()
     while true do
         task.wait(NOTIF_SCAN_INTERVAL)
         if not state.AutoCollectGift then continue end
-
         local found = false
         local pg = player:FindFirstChild("PlayerGui")
         if pg and scanForNotif(pg) then found = true end
         if not found and scanForNotif(workspace) then found = true end
-
         if found then
             local now = tick()
             if now - lastNotifTime > NOTIF_DEBOUNCE then
                 lastNotifTime = now
                 task.wait(NOTIF_DELAY)
-
-                taken = {}
-                waitingNotif = false
-                removeSkyPlatform()
+                taken = {}; waitingNotif = false; removeSkyPlatform()
             end
         end
     end
@@ -566,12 +462,14 @@ end)
 local espFolder = Instance.new("Folder")
 espFolder.Name = "DodoHubESP"
 espFolder.Parent = game:GetService("CoreGui")
-
 local espData = {}
 
 local function createESP(targetPlayer)
-    if targetPlayer == player then return end
-    if espData[targetPlayer] then return end
+    if targetPlayer == player or espData[targetPlayer] then return end
+    local char = targetPlayer.Character
+    if not char then return end
+    local head = char:FindFirstChild("Head")
+    if not head then return end
 
     local holder = Instance.new("Folder")
     holder.Name = targetPlayer.Name
@@ -581,12 +479,8 @@ local function createESP(targetPlayer)
     box.Name = targetPlayer.Name .. "Box"
     box.Size = Vector3.new(4, 5.5, 3)
     box.Color3 = Color3.fromRGB(100, 100, 100)
-    box.Transparency = 0.7
-    box.ZIndex = 0
-    box.AlwaysOnTop = false
-    box.Visible = false
-    box.Adornee = targetPlayer.Character
-    box.Parent = holder
+    box.Transparency = 0.7; box.ZIndex = 0; box.AlwaysOnTop = false
+    box.Visible = false; box.Adornee = char; box.Parent = holder
 
     local billboard = Instance.new("BillboardGui")
     billboard.Name = targetPlayer.Name .. "NameTag"
@@ -594,52 +488,24 @@ local function createESP(targetPlayer)
     billboard.Size = UDim2.new(0, 200, 0, 50)
     billboard.AlwaysOnTop = true
     billboard.StudsOffset = Vector3.new(0, 1.8, 0)
-    billboard.Adornee = targetPlayer.Character:WaitForChild("Head", 5)
-    billboard.Parent = holder
+    billboard.Adornee = head; billboard.Parent = holder
 
     local label = Instance.new("TextLabel")
-    label.Name = "Tag"
-    label.BackgroundTransparency = 1
-    label.Position = UDim2.new(0, -50, 0, 0)
-    label.Size = UDim2.new(0, 300, 0, 20)
-    label.TextSize = 15
-    label.TextColor3 = Color3.fromRGB(100, 100, 100)
-    label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-    label.TextStrokeTransparency = 0.4
+    label.Name = "Tag"; label.BackgroundTransparency = 1
+    label.Position = UDim2.new(0, -50, 0, 0); label.Size = UDim2.new(0, 300, 0, 20)
+    label.TextSize = 15; label.TextColor3 = Color3.fromRGB(100, 100, 100)
+    label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0); label.TextStrokeTransparency = 0.4
     label.Text = targetPlayer.Name
-    label.Font = Enum.Font.SourceSansBold
-    label.TextScaled = false
+    label.Font = Enum.Font.SourceSansBold; label.TextScaled = false
     label.Parent = billboard
 
     local highlight = Instance.new("Highlight")
-    highlight.Name = "GetReal"
-    highlight.Adornee = targetPlayer.Character
+    highlight.Name = "GetReal"; highlight.Adornee = char
     highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
     highlight.FillColor = Color3.fromRGB(255, 0, 0)
-    highlight.Parent = targetPlayer.Character
+    highlight.Parent = char
 
     espData[targetPlayer] = { holder = holder, box = box, billboard = billboard, label = label, highlight = highlight }
-
-    targetPlayer.CharacterAdded:Connect(function(newChar)
-        if espData[targetPlayer] then
-            local data = espData[targetPlayer]
-            if data.box then data.box.Adornee = newChar end
-            if data.billboard then data.billboard.Adornee = newChar:WaitForChild("Head", 5) end
-            if data.highlight then
-                data.highlight.Adornee = newChar
-                data.highlight.Parent = newChar
-            end
-        end
-    end)
-
-    targetPlayer.CharacterRemoving:Connect(function()
-        if espData[targetPlayer] then
-            local data = espData[targetPlayer]
-            if data.box then data.box.Adornee = nil end
-            if data.billboard then data.billboard.Adornee = nil end
-            if data.highlight then data.highlight.Adornee = nil end
-        end
-    end)
 end
 
 local function removeESP(targetPlayer)
@@ -649,36 +515,26 @@ local function removeESP(targetPlayer)
 end
 
 for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
-Players.PlayerAdded:Connect(function(p)
-    p.CharacterAdded:Connect(function()
-        if state.PlayerESP then task.wait(0.2); createESP(p) end
-    end)
-    if state.PlayerESP then task.wait(0.2); createESP(p) end
-end)
+Players.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function() task.wait(0.2); if state.PlayerESP then createESP(p) end end) end)
 Players.PlayerRemoving:Connect(function(p) removeESP(p) end)
 
 RunService.RenderStepped:Connect(function()
-    local myChar = player.Character
-    local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+    local myHRP = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     for p, data in pairs(espData) do
-        if not p.Parent then
-            removeESP(p)
-        else
+        if not p.Parent then removeESP(p) else
             if data.box then data.box.Visible = state.PlayerESP end
             if data.billboard then data.billboard.Enabled = state.PlayerESP end
             if data.highlight then data.highlight.Enabled = state.PlayerESP end
             if state.PlayerESP and myHRP and data.label then
                 local head = p.Character and p.Character:FindFirstChild("Head")
-                if head then
-                    data.label.Text = p.Name .. " [" .. math.floor((head.Position - myHRP.Position).Magnitude) .. "]"
-                end
+                if head then data.label.Text = p.Name .. " [" .. math.floor((head.Position - myHRP.Position).Magnitude) .. "]" end
             end
         end
     end
 end)
 
 -- ============================================
--- LOGIKA PVP FARM + AIMBOT LOCK
+-- PVP FARM + AIMBOT LOCK (FIX)
 -- ============================================
 local function getTargetPlayer()
     if not state.TargetPlayerName then return nil end
@@ -690,67 +546,54 @@ end
 local function getHitPosition(targetHRP)
     local base = targetHRP.Position
     local dist = state.PvpDistance
-    local pos = state.HitPosition
-    if pos == "Bawah" then return base + Vector3.new(0, -dist, 0) end
-    if pos == "Atas" then return base + Vector3.new(0, dist, 0) end
-    if pos == "Belakang" then return base - targetHRP.CFrame.LookVector * dist end
-    if pos == "Kiri" then return base - targetHRP.CFrame.RightVector * dist end
-    if pos == "Kanan" then return base + targetHRP.CFrame.RightVector * dist end
+    if state.HitPosition == "Bawah" then return base + Vector3.new(0, -dist, 0) end
+    if state.HitPosition == "Atas" then return base + Vector3.new(0, dist, 0) end
+    if state.HitPosition == "Belakang" then return base - targetHRP.CFrame.LookVector * dist end
+    if state.HitPosition == "Kiri" then return base - targetHRP.CFrame.RightVector * dist end
+    if state.HitPosition == "Kanan" then return base + targetHRP.CFrame.RightVector * dist end
     return base
 end
 
--- AIMBOT LOCK: paksa kamera & mouse selalu mengarah ke target
+-- AIMBOT: kunci kamera + paksa Mouse.Hit mengarah ke target
+-- dengan memindahkan mouse virtual ke tengah layar dan lookAt target
 local aimbotConn
 local function startAimbot()
     if aimbotConn then return end
     aimbotConn = RunService.RenderStepped:Connect(function()
-        if not state.Aimbot then return end
+        if not state.Aimbot then
+            UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+            return
+        end
         local target = getTargetPlayer()
         if not target then return end
         local targetChar = target.Character
         if not targetChar then return end
-        local targetHRP = targetChar:FindFirstChild("HumanoidRootPart")
-        local targetHead = targetChar:FindFirstChild("Head") or targetHRP
-        if not targetHead then return end
+        local targetPart = targetChar:FindFirstChild("Head") or targetChar:FindFirstChild("HumanoidRootPart")
+        if not targetPart then return end
 
         local camera = workspace.CurrentCamera
         local myChar = player.Character
         local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
         if not myHRP then return end
 
-        -- 1) Kunci pusat mouse di tengah layar
+        -- 1) Kunci mouse di tengah
         UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 
-        -- 2) Kunci arah kamera ke target (lookAt)
-        local aimPos = targetHead.Position
-        camera.CFrame = CFrame.new(camera.CFrame.Position, aimPos)
+        -- 2) Kamera lookAt ke target (ini yang bikin Mouse.Hit mengarah ke target)
+        camera.CFrame = CFrame.new(camera.CFrame.Position, targetPart.Position)
 
-        -- 3) Paksa Mouse.Hit & Mouse.Target ke arah target agar skill
-        --    proyektil/atomic mengikuti arah hadap mouse
-        local mouse = player:GetMouse()
-        if mouse then
-            -- Set posisi virtual mouse di screen ke tengah
-            -- Rayfield / executor tidak bisa set mouse.Hit langsung,
-            -- tapi karena kamera sudah lookAt, arah Mouse.Hit mengikuti kamera.
-            -- Set camera.CFrame di atas sudah cukup untuk LockCenter.
-        end
-
-        -- 4) Putar HumanoidRootPart agar sejajar dengan arah kamera (biar
-        --    skill yang mengikuti hadap karakter juga ikut ke target)
-        local lookDir = (aimPos - myHRP.Position).Unit
+        -- 3) Paksa rotasi karakter menghadap target (untuk skill yang ikut hadap badan)
+        local lookDir = (targetPart.Position - myHRP.Position).Unit
         local flatDir = Vector3.new(lookDir.X, 0, lookDir.Z)
         if flatDir.Magnitude > 0.01 then
-            local newCF = CFrame.lookAt(myHRP.Position, myHRP.Position + flatDir)
-            hrpRotationTarget = newCF
-            myHRP.CFrame = newCF + Vector3.new(0, 0, 0)
+            myHRP.CFrame = CFrame.lookAt(myHRP.Position, myHRP.Position + flatDir)
         end
     end)
 end
 
-local hrpRotationTarget = nil
 startAimbot()
 
--- Auto Farm Player: teleport dekat target lalu fire skill
+-- Auto Farm Player: teleport ke posisi hit + fire skill ke target
 task.spawn(function()
     while true do
         task.wait(0.8)
@@ -767,9 +610,11 @@ task.spawn(function()
         local hrp = char:FindFirstChild("HumanoidRootPart")
         if not hrp then continue end
 
+        -- Teleport ke posisi hit yang dipilih
         local hitPos = getHitPosition(targetHRP)
         hrp.CFrame = CFrame.new(hitPos)
 
+        -- Fire skill ke posisi target (bukan posisi hit offset)
         if CombatRemote then
             for _, skill in ipairs(state.SelectedSkills) do
                 pcall(function()
@@ -791,4 +636,4 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
-print("[DodoHub] Loaded for Titan Alpha - Aimbot Lock + PVP Farm")
+print("[DodoHub] Loaded - Aimbot Lock Fixed")
