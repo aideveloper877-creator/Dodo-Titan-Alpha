@@ -31,15 +31,24 @@ local Window = Rayfield:CreateWindow({
     KeySystem = false
 })
 
--- ===== STATE & CONFIG =====
+-- ===== STATE =====
 local state = {
     AutoCollectGift = false,
     PlayerESP = false,
     WalkSpeed = 16,
     JumpPower = 50,
     AntiAFK = false,
+
+    -- PVP
+    AutoFarmPlayer = false,
+    Aimbot = false,
+    TargetPlayerName = nil,
+    SelectedSkills = {"Attack1"},
+    HitPosition = "Bawah",
+    PvpDistance = 5,
 }
 
+-- ===== CONFIG AUTO GIFT =====
 local GIFT_FOLDER_NAME = "GiftDrops"
 local GIFT_OBJECT_NAME = "Gift"
 local SCAN_INTERVAL = 1.5
@@ -54,6 +63,9 @@ local taken = {}
 local waitingNotif = false
 local lastNotifTime = 0
 local skyPart = nil
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
+local CombatRemote = remotes and remotes:WaitForChild("CombatRemote", 5)
 
 -- ===== TABS =====
 local FarmingTab = Window:CreateTab("🌾 Farming", nil)
@@ -75,8 +87,9 @@ Rayfield:Notify({
 })
 
 -- ============================================
--- FARMING
+-- FARMING - Section: Auto Farm
 -- ============================================
+local FarmSection = FarmingTab:CreateSection("Auto Farm")
 
 FarmingTab:CreateToggle({
     Name = "Auto Farm Buildings (Disabled For Adjustment)",
@@ -107,9 +120,116 @@ FarmingTab:CreateToggle({
 })
 
 -- ============================================
--- PLAYER (tanpa section, langsung fitur)
+-- FARMING - Section: PVP Farm
 -- ============================================
+local PvpFarmSection = FarmingTab:CreateSection("PVP Farm")
 
+-- Toggle Auto Farm Player
+FarmingTab:CreateToggle({
+    Name = "Start Auto Farm Player",
+    CurrentValue = false,
+    Flag = "AutoFarmPlayer",
+    Callback = function(Value)
+        state.AutoFarmPlayer = Value
+        print("[DodoHub] AutoFarmPlayer:", Value)
+    end,
+})
+
+-- Toggle Aimbot ke target terpilih saja
+FarmingTab:CreateToggle({
+    Name = "Aimbot (ke target terpilih saja)",
+    CurrentValue = false,
+    Flag = "Aimbot",
+    Callback = function(Value)
+        state.Aimbot = Value
+        print("[DodoHub] Aimbot:", Value)
+    end,
+})
+
+-- Selection player yang ada di server
+local function getOtherPlayerNames()
+    local list = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= player then
+            table.insert(list, p.Name)
+        end
+    end
+    return list
+end
+
+FarmingTab:CreateDropdown({
+    Name = "Target Player",
+    Options = getOtherPlayerNames(),
+    CurrentOption = {},
+    MultipleOptions = false,
+    Flag = "TargetPlayer",
+    Callback = function(Option)
+        -- Rayfield dropdown single return string
+        state.TargetPlayerName = Option[1]
+        print("[DodoHub] Target player:", state.TargetPlayerName)
+    end,
+})
+
+-- Selection skill 1-6 (multi pilih)
+FarmingTab:CreateDropdown({
+    Name = "Skill yang dipakai",
+    Options = {"Attack1", "Attack2", "Attack3", "Attack4", "Attack5", "Attack6"},
+    CurrentOption = {"Attack1"},
+    MultipleOptions = true,
+    Flag = "SelectedSkills",
+    Callback = function(Options)
+        state.SelectedSkills = Options
+        print("[DodoHub] Skills:", table.concat(Options, ", "))
+    end,
+})
+
+-- Selection posisi hit
+FarmingTab:CreateDropdown({
+    Name = "Posisi Hit",
+    Options = {"Bawah", "Atas", "Belakang", "Kiri", "Kanan"},
+    CurrentOption = {"Bawah"},
+    MultipleOptions = false,
+    Flag = "HitPosition",
+    Callback = function(Option)
+        state.HitPosition = Option[1]
+        print("[DodoHub] Hit position:", state.HitPosition)
+    end,
+})
+
+-- Slider jarak PVP + Input kolom manual
+FarmingTab:CreateSlider({
+    Name = "PVP Distance (Studs)",
+    Range = {1, 10},
+    Increment = 1,
+    Suffix = "studs",
+    CurrentValue = 5,
+    Flag = "PvpDistance",
+    Callback = function(Value)
+        state.PvpDistance = Value
+        print("[DodoHub] PVP Distance:", Value)
+    end,
+})
+
+FarmingTab:CreateInput({
+    Name = "Set PVP Distance (1-10)",
+    PlaceholderText = "1-10",
+    RemoveTextAfterFocusLost = false,
+    Flag = "PvpDistanceInput",
+    Callback = function(Text)
+        local num = tonumber(Text)
+        if num then
+            num = math.clamp(math.floor(num), 1, 10)
+            state.PvpDistance = num
+            print("[DodoHub] PVP Distance dari input:", num)
+            -- update slider via Rayfield API
+            Rayfield:SetSlider("PvpDistance", num)
+        end
+    end,
+})
+
+-- ============================================
+-- PLAYER (tanpa section)
+-- ============================================
 PlayerTab:CreateSlider({
     Name = "WalkSpeed",
     Range = {1, 350},
@@ -151,21 +271,16 @@ PlayerTab:CreateToggle({
 })
 
 -- ============================================
--- MISC: Server + Anti AFK
+-- MISC
 -- ============================================
-
 MiscTab:CreateSection("Server")
 
--- Server Hop: pilih server random yang belum penuh
 MiscTab:CreateButton({
     Name = "Server Hop",
     Callback = function()
         local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
         local ok, raw = pcall(function() return game:HttpGet(url) end)
-        if not ok then
-            print("[DodoHub] Gagal fetch server list")
-            return
-        end
+        if not ok then return end
         local data = HttpService:JSONDecode(raw)
         local servers = {}
         if data and data.data then
@@ -178,32 +293,23 @@ MiscTab:CreateButton({
         if #servers > 0 then
             local pick = servers[math.random(1, #servers)]
             TeleportService:TeleportToPlaceInstance(game.PlaceId, pick, player)
-            print("[DodoHub] Server Hop ke:", pick)
-        else
-            print("[DodoHub] Tidak ada server tersedia")
         end
     end,
 })
 
--- Rejoin Server: teleport ke JobId yang sama
 MiscTab:CreateButton({
     Name = "Rejoin Server",
     Callback = function()
         TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
-        print("[DodoHub] Rejoin server:", game.JobId)
     end,
 })
 
--- Join Fewest Player Server: cari server dengan pemain paling sedikit
 MiscTab:CreateButton({
     Name = "Join Fewest Player Server",
     Callback = function()
         local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
         local ok, raw = pcall(function() return game:HttpGet(url) end)
-        if not ok then
-            print("[DodoHub] Gagal fetch server list")
-            return
-        end
+        if not ok then return end
         local data = HttpService:JSONDecode(raw)
         local bestId, bestPlaying = nil, math.huge
         if data and data.data then
@@ -218,25 +324,16 @@ MiscTab:CreateButton({
         end
         if bestId then
             TeleportService:TeleportToPlaceInstance(game.PlaceId, bestId, player)
-            print("[DodoHub] Join fewest player server:", bestId, "players:", bestPlaying)
-        else
-            print("[DodoHub] Tidak ada server tersedia")
         end
     end,
 })
 
--- Join Best Connection Server: pilih server dengan ping terendah
--- Catatan: API publik tidak langsung memberi ping; kita pakai server dengan pemain paling sedikit
--- sebagai proxy koneksi terbaik (server sepi biasanya lebih responsif).
 MiscTab:CreateButton({
     Name = "Join Best Connection Server",
     Callback = function()
         local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
         local ok, raw = pcall(function() return game:HttpGet(url) end)
-        if not ok then
-            print("[DodoHub] Gagal fetch server list")
-            return
-        end
+        if not ok then return end
         local data = HttpService:JSONDecode(raw)
         local bestId, bestPlaying = nil, math.huge
         if data and data.data then
@@ -251,25 +348,19 @@ MiscTab:CreateButton({
         end
         if bestId then
             TeleportService:TeleportToPlaceInstance(game.PlaceId, bestId, player)
-            print("[DodoHub] Join best connection server (lowest players):", bestId, "players:", bestPlaying)
-        else
-            print("[DodoHub] Tidak ada server tersedia")
         end
     end,
 })
 
--- Anti AFK
 MiscTab:CreateToggle({
     Name = "Anti AFK",
     CurrentValue = false,
     Flag = "AntiAFK",
     Callback = function(Value)
         state.AntiAFK = Value
-        print("[DodoHub] Anti AFK:", Value)
     end,
 })
 
--- Loop Anti AFK: cegah tendangan 20 menit
 player.Idled:Connect(function()
     if state.AntiAFK then
         VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
@@ -278,7 +369,6 @@ player.Idled:Connect(function()
     end
 end)
 
--- Auto Gift Delay slider (tetap di Misc)
 MiscTab:CreateSlider({
     Name = "Auto Gift - Delay Setelah Notif",
     Range = {0, 30},
@@ -288,7 +378,6 @@ MiscTab:CreateSlider({
     Flag = "GiftDelay",
     Callback = function(Value)
         NOTIF_DELAY = Value
-        print("[DodoHub] Gift delay:", Value)
     end,
 })
 
@@ -299,12 +388,11 @@ MiscTab:CreateButton({
         waitingNotif = false
         taken = {}
         removeSkyPlatform()
-        print("[DodoHub] Auto Gift di-reset")
     end,
 })
 
 -- ============================================
--- LOGIKA: AUTO COLLECT GIFT (v5)
+-- LOGIKA AUTO COLLECT GIFT (v5) - tidak diubah
 -- ============================================
 function removeSkyPlatform()
     if skyPart and skyPart.Parent then skyPart:Destroy() end
@@ -378,7 +466,6 @@ local function collectAllGifts()
         local pos = getGiftPosition(target)
         if pos and teleportToGift(pos) then
             taken[target] = true
-            print("[DodoHub] Ambil Gift:", pos)
         end
         task.wait(SCAN_INTERVAL)
     end
@@ -486,7 +573,7 @@ task.spawn(function()
 end)
 
 -- ============================================
--- LOGIKA: PLAYER ESP
+-- LOGIKA PLAYER ESP
 -- ============================================
 local espFolder = Instance.new("Folder")
 espFolder.Name = "DodoHubESP"
@@ -555,9 +642,7 @@ local function createESP(targetPlayer)
         if espData[targetPlayer] then
             local data = espData[targetPlayer]
             if data.box then data.box.Adornee = newChar end
-            if data.billboard then
-                data.billboard.Adornee = newChar:WaitForChild("Head", 5)
-            end
+            if data.billboard then data.billboard.Adornee = newChar:WaitForChild("Head", 5) end
             if data.highlight then
                 data.highlight.Adornee = newChar
                 data.highlight.Parent = newChar
@@ -622,7 +707,83 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ===== WALK SPEED & JUMP POWER CONTINUOUS =====
+-- ============================================
+-- LOGIKA PVP FARM
+-- ============================================
+local function getTargetPlayer()
+    if not state.TargetPlayerName then return nil end
+    local p = Players:FindFirstChild(state.TargetPlayerName)
+    if p and p ~= player and p.Character then
+        return p
+    end
+    return nil
+end
+
+local function getHitPosition(targetHRP, targetChar)
+    local base = targetHRP.Position
+    local dist = state.PvpDistance
+    local pos = state.HitPosition
+    if pos == "Bawah" then
+        return base + Vector3.new(0, -dist, 0)
+    elseif pos == "Atas" then
+        return base + Vector3.new(0, dist, 0)
+    elseif pos == "Belakang" then
+        local look = targetHRP.CFrame.LookVector
+        return base - look * dist
+    elseif pos == "Kiri" then
+        local right = targetHRP.CFrame.RightVector
+        return base - right * dist
+    elseif pos == "Kanan" then
+        local right = targetHRP.CFrame.RightVector
+        return base + right * dist
+    end
+    return base
+end
+
+-- Aimbot: arahkan kamera ke target
+RunService.RenderStepped:Connect(function()
+    if not state.Aimbot then return end
+    local target = getTargetPlayer()
+    if not target then return end
+    local targetHead = target.Character and target.Character:FindFirstChild("Head")
+    if not targetHead then return end
+    local camera = workspace.CurrentCamera
+    camera.CFrame = CFrame.new(camera.CFrame.Position, targetHead.Position)
+end)
+
+-- Auto Farm Player: teleport dekat target lalu fire skill ke posisi hit
+task.spawn(function()
+    while true do
+        task.wait(0.8)
+        if not state.AutoFarmPlayer then continue end
+        local target = getTargetPlayer()
+        if not target then continue end
+        local targetChar = target.Character
+        if not targetChar then continue end
+        local targetHRP = targetChar:FindFirstChild("HumanoidRootPart")
+        if not targetHRP then continue end
+
+        local char = player.Character
+        if not char then continue end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then continue end
+
+        -- teleport ke posisi hit
+        local hitPos = getHitPosition(targetHRP, targetChar)
+        hrp.CFrame = CFrame.new(hitPos)
+
+        -- fire skill yang dipilih
+        if CombatRemote then
+            for _, skill in ipairs(state.SelectedSkills) do
+                pcall(function()
+                    CombatRemote:FireServer("UseSkill", skill, targetHRP.Position)
+                end)
+            end
+        end
+    end
+end)
+
+-- ===== WALK SPEED & JUMP POWER =====
 RunService.Heartbeat:Connect(function()
     if player.Character then
         local hum = player.Character:FindFirstChildOfClass("Humanoid")
@@ -633,4 +794,4 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
-print("[DodoHub] Loaded for Titan Alpha - Rayfield UI (Server + AntiAFK added)")
+print("[DodoHub] Loaded for Titan Alpha - PVP Farm & Sub-sections added")
