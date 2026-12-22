@@ -1,9 +1,9 @@
 -- ============================================
--- DODO HUB 1.0 - TITAN ALPHA (Rayfield UI)
--- + Language Selector (Roblox Locales, default English)
+-- DODO HUB 1.0 - TITAN ALPHA (Obsidian UI)
 -- ============================================
 
-local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+local Repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
+local Library = loadstring(game:HttpGet(Repo .. "Library.lua"))()
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -12,18 +12,14 @@ local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 local VirtualUser = game:GetService("VirtualUser")
 local UserInputService = game:GetService("UserInputService")
-local LocalizationService = game:GetService("LocalizationService")
 
 local player = Players.LocalPlayer
 
 -- ===== WINDOW =====
-local Window = Rayfield:CreateWindow({
-    Name = "Dodo Hub | Titan Alpha",
-    LoadingTitle = "Dodo Hub",
-    LoadingSubtitle = "Titan Alpha Script",
-    ConfigurationSaving = { Enabled = false, FolderName = nil, FileName = "DodoHub_TitanAlpha" },
-    Discord = { Enabled = false, Invite = "noinvitelink", RememberJoins = true },
-    KeySystem = false
+local Window = Library:CreateWindow({
+    Title = "Dodo Hub | Titan Alpha",
+    Footer = "v1.0",
+    Size = UDim2.fromOffset(620, 460),
 })
 
 -- ===== STATE =====
@@ -35,12 +31,10 @@ local state = {
     AntiAFK = false,
     AutoFarmPlayer = false,
     Aimbot = false,
-    ShiftLock = false,
     TargetPlayerName = nil,
     SelectedSkills = {"Attack1"},
     HitPosition = "Bawah",
     PvpDistance = 5,
-    Language = "en",
 }
 
 local GIFT_FOLDER_NAME = "GiftDrops"
@@ -65,36 +59,26 @@ local lastTargetPos = nil
 local lastTargetTime = 0
 
 -- ===== TABS =====
-local FarmingTab = Window:CreateTab("🌾 Farming", nil)
-local PlayerTab = Window:CreateTab("👤 Player", nil)
-local MiscTab = Window:CreateTab("⚙️ Misc", nil)
-
-Rayfield:Notify({
-    Title = "Dodo Hub Loaded",
-    Content = "Titan Alpha script siap dipakai",
-    Duration = 4,
-    Image = 4483362458,
-    Actions = { Ignore = { Name = "Okay!", Callback = function() end } }
-})
+local FarmingTab = Window:AddTab("Farming", "leaf")
+local PlayerTab = Window:AddTab("Player", "user")
+local MiscTab = Window:AddTab("Misc", "settings")
 
 -- ============================================
--- FARMING
+-- FARMING - Auto Farm
 -- ============================================
-FarmingTab:CreateSection("Auto Farm")
+local FarmGroup = FarmingTab:AddLeftGroupbox("Auto Farm")
 
-FarmingTab:CreateToggle({
-    Name = "Auto Farm Buildings (Disabled For Adjustment)",
-    CurrentValue = false,
-    Flag = "AutoFarmBuildings",
+FarmGroup:AddToggle("AutoFarmBuildings", {
+    Text = "Auto Farm Buildings (Disabled)",
+    Default = false,
     Callback = function(Value)
-        if Value then print("[DodoHub] AutoFarmBuildings dinonaktifkan.") end
+        if Value then print("[DodoHub] AutoFarmBuildings disabled.") end
     end,
 })
 
-FarmingTab:CreateToggle({
-    Name = "Auto Collect Gift",
-    CurrentValue = false,
-    Flag = "AutoCollectGift",
+FarmGroup:AddToggle("AutoCollectGift", {
+    Text = "Auto Collect Gift",
+    Default = false,
     Callback = function(Value)
         state.AutoCollectGift = Value
         if Value then
@@ -108,35 +92,30 @@ FarmingTab:CreateToggle({
 })
 
 -- ============================================
--- PVP FARM
+-- FARMING - PVP Farm
 -- ============================================
-FarmingTab:CreateSection("PVP Farm")
+local PvpGroup = FarmingTab:AddRightGroupbox("PVP Farm")
 
-FarmingTab:CreateToggle({
-    Name = "Start Auto Farm Player",
-    CurrentValue = false,
-    Flag = "AutoFarmPlayer",
+PvpGroup:AddToggle("AutoFarmPlayer", {
+    Text = "Start Auto Farm Player",
+    Default = false,
     Callback = function(Value)
         state.AutoFarmPlayer = Value
         print("[DodoHub] AutoFarmPlayer:", Value)
     end,
 })
 
-FarmingTab:CreateToggle({
-    Name = "Aimbot (Lock Target + ShiftLock)",
-    CurrentValue = false,
-    Flag = "Aimbot",
+PvpGroup:AddToggle("Aimbot", {
+    Text = "Aimbot (Lock Target + ShiftLock)",
+    Default = false,
     Callback = function(Value)
         state.Aimbot = Value
         if Value then
-            state.ShiftLock = true
             enableShiftLock()
         else
-            state.ShiftLock = false
             disableShiftLock()
             UserInputService.MouseBehavior = Enum.MouseBehavior.Default
         end
-        print("[DodoHub] Aimbot:", Value)
     end,
 })
 
@@ -148,57 +127,63 @@ local function getOtherPlayerNames()
     return list
 end
 
-FarmingTab:CreateDropdown({
-    Name = "Target Player",
-    Options = getOtherPlayerNames(),
-    CurrentOption = {},
-    MultipleOptions = false,
-    Flag = "TargetPlayer",
-    Callback = function(Option)
-        state.TargetPlayerName = Option[1]
-        print("[DodoHub] Target:", state.TargetPlayerName)
+PvpGroup:AddDropdown("TargetPlayer", {
+    Text = "Target Player",
+    Values = getOtherPlayerNames(),
+    Default = 1,
+    Multi = false,
+    Callback = function(Value)
+        state.TargetPlayerName = Value
+        print("[DodoHub] Target:", Value)
     end,
 })
 
-FarmingTab:CreateDropdown({
-    Name = "Skill yang dipakai",
-    Options = {"Attack1", "Attack2", "Attack3", "Attack4", "Attack5", "Attack6"},
-    CurrentOption = {"Attack1"},
-    MultipleOptions = true,
-    Flag = "SelectedSkills",
-    Callback = function(Options) state.SelectedSkills = Options end,
+PvpGroup:AddDropdown("SelectedSkills", {
+    Text = "Skills to use",
+    Values = {"Attack1", "Attack2", "Attack3", "Attack4", "Attack5", "Attack6"},
+    Default = {"Attack1"},
+    Multi = true,
+    Callback = function(Value)
+        local list = {}
+        for k, v in pairs(Value) do
+            if v then table.insert(list, k) end
+        end
+        state.SelectedSkills = list
+    end,
 })
 
-FarmingTab:CreateDropdown({
-    Name = "Posisi Hit",
-    Options = {"Bawah", "Atas", "Belakang", "Kiri", "Kanan"},
-    CurrentOption = {"Bawah"},
-    MultipleOptions = false,
-    Flag = "HitPosition",
-    Callback = function(Option) state.HitPosition = Option[1] end,
+PvpGroup:AddDropdown("HitPosition", {
+    Text = "Hit Position",
+    Values = {"Bawah", "Atas", "Belakang", "Kiri", "Kanan"},
+    Default = "Bawah",
+    Multi = false,
+    Callback = function(Value)
+        state.HitPosition = Value
+    end,
 })
 
-FarmingTab:CreateSlider({
-    Name = "PVP Distance (Studs)",
-    Range = {1, 10},
-    Increment = 1,
-    Suffix = "studs",
-    CurrentValue = 5,
-    Flag = "PvpDistance",
-    Callback = function(Value) state.PvpDistance = Value end,
+PvpGroup:AddSlider("PvpDistance", {
+    Text = "PVP Distance (Studs)",
+    Min = 1,
+    Max = 10,
+    Default = 5,
+    Rounding = 1,
+    Callback = function(Value)
+        state.PvpDistance = Value
+    end,
 })
 
-FarmingTab:CreateInput({
-    Name = "Set PVP Distance (1-10)",
-    PlaceholderText = "1-10",
-    RemoveTextAfterFocusLost = false,
-    Flag = "PvpDistanceInput",
-    Callback = function(Text)
-        local num = tonumber(Text)
+PvpGroup:AddInput("PvpDistanceInput", {
+    Text = "Set PVP Distance (1-10)",
+    Placeholder = "1-10",
+    Numeric = true,
+    Finished = true,
+    Callback = function(Value)
+        local num = tonumber(Value)
         if num then
             num = math.clamp(math.floor(num), 1, 10)
             state.PvpDistance = num
-            pcall(function() Rayfield:SetSlider("PvpDistance", num) end)
+            Library:SetValue("PvpDistance", num)
         end
     end,
 })
@@ -206,10 +191,14 @@ FarmingTab:CreateInput({
 -- ============================================
 -- PLAYER
 -- ============================================
-PlayerTab:CreateSlider({
-    Name = "WalkSpeed",
-    Range = {1, 350}, Increment = 1, Suffix = "Speed", CurrentValue = 16,
-    Flag = "WalkSpeedSlider",
+local PlayerGroup = PlayerTab:AddLeftGroupbox("Player Mods")
+
+PlayerGroup:AddSlider("WalkSpeedSlider", {
+    Text = "WalkSpeed",
+    Min = 1,
+    Max = 350,
+    Default = 16,
+    Rounding = 1,
     Callback = function(Value)
         state.WalkSpeed = Value
         local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -217,10 +206,12 @@ PlayerTab:CreateSlider({
     end,
 })
 
-PlayerTab:CreateSlider({
-    Name = "JumpPower",
-    Range = {1, 350}, Increment = 1, Suffix = "Power", CurrentValue = 50,
-    Flag = "JumpPowerSlider",
+PlayerGroup:AddSlider("JumpPowerSlider", {
+    Text = "JumpPower",
+    Min = 1,
+    Max = 350,
+    Default = 50,
+    Rounding = 1,
     Callback = function(Value)
         state.JumpPower = Value
         local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -228,21 +219,24 @@ PlayerTab:CreateSlider({
     end,
 })
 
-PlayerTab:CreateToggle({
-    Name = "Player ESP (Nama + Jarak + Highlight)",
-    CurrentValue = false,
-    Flag = "PlayerESP",
-    Callback = function(Value) state.PlayerESP = Value end,
+local EspGroup = PlayerTab:AddRightGroupbox("ESP")
+
+EspGroup:AddToggle("PlayerESP", {
+    Text = "Player ESP (Name + Distance + Highlight)",
+    Default = false,
+    Callback = function(Value)
+        state.PlayerESP = Value
+    end,
 })
 
 -- ============================================
--- MISC
+-- MISC - Server
 -- ============================================
-MiscTab:CreateSection("Server")
+local ServerGroup = MiscTab:AddLeftGroupbox("Server")
 
-MiscTab:CreateButton({
-    Name = "Server Hop",
-    Callback = function()
+ServerGroup:AddButton({
+    Text = "Server Hop",
+    Func = function()
         local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
         local ok, raw = pcall(function() return game:HttpGet(url) end)
         if not ok then return end
@@ -261,14 +255,16 @@ MiscTab:CreateButton({
     end,
 })
 
-MiscTab:CreateButton({
-    Name = "Rejoin Server",
-    Callback = function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player) end,
+ServerGroup:AddButton({
+    Text = "Rejoin Server",
+    Func = function()
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+    end,
 })
 
-MiscTab:CreateButton({
-    Name = "Join Fewest Player Server",
-    Callback = function()
+ServerGroup:AddButton({
+    Text = "Join Fewest Player Server",
+    Func = function()
         local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
         local ok, raw = pcall(function() return game:HttpGet(url) end)
         if not ok then return end
@@ -285,9 +281,9 @@ MiscTab:CreateButton({
     end,
 })
 
-MiscTab:CreateButton({
-    Name = "Join Best Connection Server",
-    Callback = function()
+ServerGroup:AddButton({
+    Text = "Join Best Connection Server",
+    Func = function()
         local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId)
         local ok, raw = pcall(function() return game:HttpGet(url) end)
         if not ok then return end
@@ -304,11 +300,39 @@ MiscTab:CreateButton({
     end,
 })
 
-MiscTab:CreateToggle({
-    Name = "Anti AFK",
-    CurrentValue = false,
-    Flag = "AntiAFK",
-    Callback = function(Value) state.AntiAFK = Value end,
+-- ============================================
+-- MISC - Auto Gift Settings
+-- ============================================
+local GiftGroup = MiscTab:AddRightGroupbox("Auto Gift Settings")
+
+GiftGroup:AddSlider("GiftDelay", {
+    Text = "Auto Gift - Delay After Notif",
+    Min = 0,
+    Max = 30,
+    Default = NOTIF_DELAY,
+    Rounding = 1,
+    Suffix = "s",
+    Callback = function(Value)
+        NOTIF_DELAY = Value
+    end,
+})
+
+GiftGroup:AddButton({
+    Text = "Force Reset Auto Gift",
+    Func = function()
+        state.AutoCollectGift = false
+        waitingNotif = false
+        taken = {}
+        removeSkyPlatform()
+    end,
+})
+
+GiftGroup:AddToggle("AntiAFK", {
+    Text = "Anti AFK",
+    Default = false,
+    Callback = function(Value)
+        state.AntiAFK = Value
+    end,
 })
 
 player.Idled:Connect(function()
@@ -319,98 +343,40 @@ player.Idled:Connect(function()
     end
 end)
 
-MiscTab:CreateSlider({
-    Name = "Auto Gift - Delay Setelah Notif",
-    Range = {0, 30}, Increment = 1, Suffix = "detik", CurrentValue = NOTIF_DELAY,
-    Flag = "GiftDelay",
-    Callback = function(Value) NOTIF_DELAY = Value end,
-})
-
-MiscTab:CreateButton({
-    Name = "Force Reset Auto Gift",
-    Callback = function()
-        state.AutoCollectGift = false
-        waitingNotif = false
-        taken = {}
-        removeSkyPlatform()
-    end,
-})
-
 -- ============================================
--- MISC - BAHASA
+-- MISC - Language
 -- ============================================
-MiscTab:CreateSection("Bahasa")
+local LangGroup = MiscTab:AddLeftGroupbox("Language")
 
 local LANGUAGE_OPTIONS = {
     "English (en)",
     "Bahasa Indonesia (id)",
     "Bahasa Melayu (ms)",
-    "Filipino (fil)",
-    "Tiếng Việt (vi)",
-    "ไทย (th)",
-    "中文(简体) (zh-cn)",
-    "中文(繁體) (zh-tw)",
-    "日本語 (ja)",
-    "한국어 (ko)",
     "Español (es)",
-    "Español (México) (es-mx)",
-    "Português (pt-br)",
-    "Português (pt)",
     "Français (fr)",
     "Deutsch (de)",
-    "Italiano (it)",
-    "Nederlands (nl)",
-    "Polski (pl)",
+    "Português (pt-br)",
     "Русский (ru)",
-    "Türkçe (tr)",
-    "العربية (ar)",
-    "हिन्दी (hi)",
-    "বাংলা (bn)",
-    "Українська (uk)",
-    "Čeština (cs)",
-    "Dansk (da)",
-    "Suomi (fi)",
-    "Norsk (no)",
-    "Svenska (sv)",
+    "日本語 (ja)",
+    "한국어 (ko)",
+    "中文(简体) (zh-cn)",
+    "ไทย (th)",
+    "Tiếng Việt (vi)",
+    "Filipino (fil)",
 }
 
-local function parseLocaleCode(option)
-    -- contoh: "English (en)" -> "en"
-    local code = string.match(option, "%((.-)%)")
-    return code or "en"
-end
-
-local function applyLanguage(option)
-    local code = parseLocaleCode(option)
-    state.Language = code
-    local ok = pcall(function()
-        LocalizationService:SetLocaleId(code)
-    end)
-    if ok then
-        print("[DodoHub] Bahasa diset ke:", code)
-    else
-        print("[DodoHub] Gagal set bahasa:", code)
-    end
-end
-
--- default English saat script load
-applyLanguage("English (en)")
-
-MiscTab:CreateDropdown({
-    Name = "Pilih Bahasa",
-    Options = LANGUAGE_OPTIONS,
-    CurrentOption = {"English (en)"},
-    MultipleOptions = false,
-    Flag = "LanguageDropdown",
-    Callback = function(Option)
-        if Option and Option[1] then
-            applyLanguage(Option[1])
-        end
+LangGroup:AddDropdown("LanguageDropdown", {
+    Text = "Select Language",
+    Values = LANGUAGE_OPTIONS,
+    Default = "English (en)",
+    Multi = false,
+    Callback = function(Value)
+        print("[DodoHub] UI language selected:", Value)
     end,
 })
 
 -- ============================================
--- AUTO COLLECT GIFT
+-- AUTO COLLECT GIFT LOGIC
 -- ============================================
 function removeSkyPlatform()
     if skyPart and skyPart.Parent then skyPart:Destroy() end
@@ -542,7 +508,7 @@ task.spawn(function()
 end)
 
 -- ============================================
--- SHIFT LOCK HELPER
+-- SHIFT LOCK
 -- ============================================
 local shiftLockActive = false
 
@@ -693,4 +659,88 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
-print("[DodoHub] Loaded - Language Selector Added (default English)")
+-- ============================================
+-- ESP
+-- ============================================
+local espFolder = Instance.new("Folder")
+espFolder.Name = "DodoHubESP"
+espFolder.Parent = game:GetService("CoreGui")
+local espData = {}
+
+local function createESP(targetPlayer)
+    if targetPlayer == player or espData[targetPlayer] then return end
+    local char = targetPlayer.Character
+    if not char then return end
+    local head = char:FindFirstChild("Head")
+    if not head then return end
+
+    local holder = Instance.new("Folder")
+    holder.Name = targetPlayer.Name
+    holder.Parent = espFolder
+
+    local box = Instance.new("BoxHandleAdornment")
+    box.Name = targetPlayer.Name .. "Box"
+    box.Size = Vector3.new(4, 5.5, 3)
+    box.Color3 = Color3.fromRGB(100, 100, 100)
+    box.Transparency = 0.7; box.ZIndex = 0; box.AlwaysOnTop = false
+    box.Visible = false; box.Adornee = char; box.Parent = holder
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = targetPlayer.Name .. "NameTag"
+    billboard.Enabled = false
+    billboard.Size = UDim2.new(0, 200, 0, 50)
+    billboard.AlwaysOnTop = true
+    billboard.StudsOffset = Vector3.new(0, 1.8, 0)
+    billboard.Adornee = head; billboard.Parent = holder
+
+    local label = Instance.new("TextLabel")
+    label.Name = "Tag"; label.BackgroundTransparency = 1
+    label.Position = UDim2.new(0, -50, 0, 0); label.Size = UDim2.new(0, 300, 0, 20)
+    label.TextSize = 15; label.TextColor3 = Color3.fromRGB(100, 100, 100)
+    label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0); label.TextStrokeTransparency = 0.4
+    label.Text = targetPlayer.Name
+    label.Font = Enum.Font.SourceSansBold; label.TextScaled = false
+    label.Parent = billboard
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "GetReal"; highlight.Adornee = char
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.FillColor = Color3.fromRGB(255, 0, 0)
+    highlight.Parent = char
+
+    espData[targetPlayer] = { holder = holder, box = box, billboard = billboard, label = label, highlight = highlight }
+end
+
+local function removeESP(targetPlayer)
+    local data = espData[targetPlayer]
+    if data and data.holder then data.holder:Destroy() end
+    espData[targetPlayer] = nil
+end
+
+for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
+Players.PlayerAdded:Connect(function(p)
+    p.CharacterAdded:Connect(function()
+        task.wait(0.2)
+        if state.PlayerESP then createESP(p) end
+    end)
+end)
+Players.PlayerRemoving:Connect(function(p) removeESP(p) end)
+
+RunService.RenderStepped:Connect(function()
+    local myHRP = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    for p, data in pairs(espData) do
+        if not p.Parent then removeESP(p) else
+            if data.box then data.box.Visible = state.PlayerESP end
+            if data.billboard then data.billboard.Enabled = state.PlayerESP end
+            if data.highlight then data.highlight.Enabled = state.PlayerESP end
+            if state.PlayerESP and myHRP and data.label then
+                local head = p.Character and p.Character:FindFirstChild("Head")
+                if head then
+                    data.label.Text = p.Name .. " [" .. math.floor((head.Position - myHRP.Position).Magnitude) .. "]"
+                end
+            end
+        end
+    end
+end)
+
+print("[DodoHub] Loaded - Obsidian UI")
