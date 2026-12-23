@@ -44,7 +44,7 @@ local NOTIF_SCAN_INTERVAL = 0.5
 local NOTIF_DELAY = 5
 local VERIFY_PASSES = 3
 local VERIFY_GAP = 2
-local SKY_HEIGHT = 500
+local SKY_HEIGHT = 1500
 local NOTIF_DEBOUNCE = 8
 
 local taken = {}
